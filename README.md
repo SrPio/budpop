@@ -8,6 +8,12 @@ A small Windows app that pops up a notification with the battery of your wireles
 - **Dashboard** (left-click the tray icon): live battery of connected earbuds, popup settings, low battery alert, launch at sign-in.
 - Runs in the system tray, never steals keyboard focus, and closes itself after a few seconds.
 
+## Download
+
+**[Download the latest release](https://github.com/SrPio/budpop/releases/latest)** and run `BudPop_<version>_x64-setup.exe` (an `.msi` is also available for managed installs).
+
+The installers are not code signed yet, so Windows SmartScreen may show "Windows protected your PC": click **More info › Run anyway**.
+
 ## Supported earbuds
 
 | Family | How battery is read | Detail |
