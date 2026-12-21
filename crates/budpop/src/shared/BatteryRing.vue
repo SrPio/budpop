@@ -70,11 +70,14 @@ svg {
   left: 0;
   right: 0;
   display: flex;
+  /* The bolt sits above the number so the ring keeps room on both sides. */
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
 }
 .pct {
+  line-height: 1;
   font-family: var(--font-display);
   font-weight: 600;
   font-size: 15px;
@@ -86,8 +89,8 @@ svg {
   color: var(--text-2);
 }
 .bolt {
-  width: 8px;
-  height: 12px;
+  width: 7px;
+  height: 10px;
   transform: none;
   fill: var(--ok);
 }
