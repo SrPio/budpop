@@ -75,7 +75,7 @@ crates/
     src/shared/         3D scene, battery components, types
 ```
 
-The 3D models are generic shapes built in code (`src/shared/scene.ts`), one per family: earbuds with a stem, stemless earbuds and over-ear headphones. Detailed GLB models can replace them per model or per family by dropping files into `crates/budpop/public/models/`, see [docs/3d-models.md](docs/3d-models.md).
+The 3D models are detailed GLB files in `crates/budpop/public/models/`, per model line (AirPods Pro, AirPods 4) or per family: earbuds with a stem, stemless earbuds and over-ear headphones. They are third party models under CC BY 4.0, credited in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). If a file is missing, a generic shape built in code (`src/shared/scene.ts`) is used. See [docs/3d-models.md](docs/3d-models.md) to add or replace models.
 
 ## Disclaimer
 

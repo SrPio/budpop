@@ -1,16 +1,27 @@
 # Custom 3D models
 
-BudPop draws every headset with a generic shape built in code. You can replace it with a detailed GLB model by dropping files into `crates/budpop/public/models/`. No code changes are needed.
+BudPop ships detailed GLB models in `crates/budpop/public/models/` (credited in `THIRD_PARTY_NOTICES.md`) and falls back to a generic shape built in code. You can add or replace models by dropping files into that folder. No code changes are needed.
 
 ## Which file is used
 
 For a headset, BudPop tries in order:
 
 1. `<model-slug>.glb`: the model name in lowercase, with anything that is not a letter or digit replaced by `-`. Examples: `AirPods Pro 2` → `airpods-pro-2.glb`, `Redmi Buds 8 Lite` → `redmi-buds-8-lite.glb`.
-2. `<family>.glb`: `stem.glb` (earbuds with a stem), `bean.glb` (stemless earbuds) or `headphones.glb`.
-3. The built-in generic shape.
+2. The same slug with trailing words dropped, down to two words, so one file covers a product line: `AirPods Pro 2 (USB-C)` tries `airpods-pro-2-usb-c`, `airpods-pro-2-usb`, `airpods-pro-2`, then `airpods-pro`.
+3. `<family>.glb`: `stem.glb` (earbuds with a stem), `bean.glb` (stemless earbuds) or `headphones.glb`.
+4. The built-in generic shape.
 
 The model name is the one shown in the dashboard.
+
+Bundled files:
+
+| File | Used for |
+|---|---|
+| `airpods-pro.glb` | AirPods Pro, Pro 2, Pro 3 |
+| `airpods-4.glb` | AirPods 4, AirPods 4 (ANC) |
+| `stem.glb` | Other earbuds with a stem (AirPods 1st–3rd gen, …) |
+| `bean.glb` | Stemless earbuds (Redmi Buds, Beats, …); its case takes the dashboard colour |
+| `headphones.glb` | Headphones (AirPods Max, …) |
 
 ## Preparing a model
 

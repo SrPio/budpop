@@ -347,15 +347,28 @@ export function headsetFromGltf(source: THREE.Object3D, color: string): HeadsetM
 }
 
 /**
- * Best available model: `<model-slug>.glb`, then `<family>.glb`, then the
- * procedural shape.
+ * GLB names to try for a model, most specific first: the slug, then the slug
+ * with trailing words dropped ("airpods-pro-2-usb-c" … "airpods-pro"), so one
+ * file can serve a whole line of models. The bare first word is skipped: a
+ * brand name alone says nothing about the shape.
+ */
+export function modelFileNames(model: string): string[] {
+  const words = modelSlug(model).split("-").filter(Boolean);
+  const names: string[] = [];
+  for (let n = words.length; n >= 2; n--) names.push(words.slice(0, n).join("-"));
+  return names;
+}
+
+/**
+ * Best available model: a model specific GLB (see `modelFileNames`), then
+ * `<family>.glb`, then the procedural shape.
  */
 export async function loadHeadset(
   family: ShapeFamily,
   color: string,
   model?: string,
 ): Promise<HeadsetModel> {
-  const names = [model ? modelSlug(model) : "", family].filter(Boolean);
+  const names = [...(model ? modelFileNames(model) : []), family];
   for (const name of names) {
     const scene = await loadGltf(name);
     if (scene) return headsetFromGltf(scene, color);

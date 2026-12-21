@@ -12,12 +12,16 @@ BudPop is built on the following open source projects. Their full license texts 
 | [three.js](https://threejs.org) (including `RoundedBoxGeometry`, `RoomEnvironment`, `GLTFLoader` and the meshopt decoder from its examples) | 3D rendering, GLB loading | MIT |
 | [Vite](https://vite.dev), @vitejs/plugin-vue, TypeScript, vue-tsc | Build tooling (not shipped) | MIT / Apache-2.0 |
 
-No third party images or fonts are bundled; the UI uses the fonts installed with Windows. The default 3D models are generated in code.
+No third party images or fonts are bundled; the UI uses the fonts installed with Windows.
 
 ## 3D models
 
-Models added to `crates/budpop/public/models/` are listed here with their author, source and license (see `docs/3d-models.md`).
+Models in `crates/budpop/public/models/` are listed here with their author, source and license (see `docs/3d-models.md`). Each one was modified for BudPop: split into case, lid and buds, posed closed for the opening animation, reduced in polygons, and compressed (meshopt geometry, WebP textures).
 
 | File | Model | Author | Source | License |
 |---|---|---|---|---|
-| none yet | | | | |
+| `airpods-pro.glb` | "Airpods Pro With Magsafe Charging Case Ios15" | [polyman Studio](https://sketchfab.com/Polyman_3D) | [Sketchfab](https://sketchfab.com/3d-models/airpods-pro-with-magsafe-charging-case-ios15-52e5f28b37f94f05b6c0768773137689) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `airpods-4.glb` | "AirPods 4" | [Falah3D](https://sketchfab.com/3dFalah) | [Sketchfab](https://sketchfab.com/3d-models/airpods-4-e44730974131402eb496352cab19c82e) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `stem.glb` | "AirPods (3ᵉ génération)" | [polyman Studio](https://sketchfab.com/Polyman_3D) | [Sketchfab](https://sketchfab.com/3d-models/airpods-3e-generation-ed331e742ab944e683dcddd59ab0713e) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `bean.glb` | "TWS buds \| Low poly \| Sci-fi \| Blender" | [Himesh Singh](https://sketchfab.com/Himesh_Singh) | [Sketchfab](https://sketchfab.com/3d-models/tws-buds-low-poly-sci-fi-blender-d05c7996482f451ab405f9323e22eece) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `headphones.glb` | "Airpods max sky blue" | [polyman Studio](https://sketchfab.com/Polyman_3D) | [Sketchfab](https://sketchfab.com/3d-models/airpods-max-sky-blue-3d0643db08fc4ef89bda55a74077ece4) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
