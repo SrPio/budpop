@@ -19,6 +19,8 @@ export const api = {
   hidePopup: () => invoke<void>("hide_popup"),
   takePendingPopup: () => invoke<PopupPayload | null>("take_pending_popup"),
   openDashboard: () => invoke<void>("open_dashboard"),
+  showFlyout: (height: number) => invoke<void>("show_flyout", { height }),
+  hideFlyout: () => invoke<void>("hide_flyout"),
   startCapture: (seconds: number) => invoke<string>("start_capture", { seconds }),
   captureNote: (text: string) => invoke<void>("capture_note", { text }),
   openCapturesFolder: () => invoke<void>("open_captures_folder"),
@@ -26,6 +28,7 @@ export const api = {
 
 export const EVENTS = {
   popupShow: "popup:show",
+  flyoutOpen: "flyout:open",
   headsetUpdated: "headset-updated",
   headsetRemoved: "headset-removed",
   status: "engine-status",

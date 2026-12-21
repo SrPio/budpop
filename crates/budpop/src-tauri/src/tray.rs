@@ -3,6 +3,7 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager};
 
+use crate::flyout;
 use crate::popup::{self, PopupPayload, PopupReason};
 use crate::{show_dashboard, AppState};
 
@@ -32,13 +33,16 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
+            // A left click shows the battery flyout; the dashboard stays one
+            // click away in it and in the menu.
             if let TrayIconEvent::Click {
                 button: MouseButton::Left,
                 button_state: MouseButtonState::Up,
+                rect,
                 ..
             } = event
             {
-                show_dashboard(tray.app_handle());
+                flyout::toggle(tray.app_handle(), &rect);
             }
         });
     if let Some(icon) = app.default_window_icon() {

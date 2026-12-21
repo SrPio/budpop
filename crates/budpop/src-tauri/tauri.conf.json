@@ -26,8 +26,8 @@
         "label": "popup",
         "title": "BudPop",
         "url": "popup.html",
-        "width": 372,
-        "height": 128,
+        "width": 392,
+        "height": 136,
         "visible": false,
         "decorations": false,
         "transparent": true,
@@ -38,6 +38,22 @@
         "maximizable": false,
         "minimizable": false,
         "focus": false
+      },
+      {
+        "label": "flyout",
+        "title": "BudPop",
+        "url": "flyout.html",
+        "width": 384,
+        "height": 200,
+        "visible": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "maximizable": false,
+        "minimizable": false
       }
     ],
     "security": {
