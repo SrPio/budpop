@@ -46,6 +46,6 @@ Check the license on each model page before adding it:
 - **CC BY**: free, but the author must be credited. Add the model, author, link and license to `THIRD_PARTY_NOTICES.md`.
 - **CC BY-NC**: only while BudPop is not sold.
 - **Royalty-free from a paid store**: allowed in apps, but check that redistribution inside a program is permitted.
-- **Editorial use only**, **no AI/derivative**, or no license stated: do not use.
+- **Editorial use only**, licenses that forbid derivatives, or no license stated: do not use.
 
 Models that copy a real product closely also reproduce its design. That is fine to show compatibility in a free app, together with the "not affiliated" notice in the README, but prefer generic or own models for a paid release.
