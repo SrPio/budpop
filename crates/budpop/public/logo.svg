@@ -1,22 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#3b82f6"/>
-      <stop offset="1" stop-color="#7c3aed"/>
+      <stop offset="0" stop-color="#7b2cbf"/>
+      <stop offset="1" stop-color="#3c096c"/>
     </linearGradient>
     <linearGradient id="bud" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#ffffff"/>
-      <stop offset="1" stop-color="#e4e7f2"/>
+      <stop offset="1" stop-color="#ead7ff"/>
     </linearGradient>
   </defs>
   <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#bg)"/>
+  <rect x="19" y="19" width="474" height="474" rx="109" fill="none" stroke="#c77dff" stroke-opacity="0.35" stroke-width="6"/>
   <g transform="translate(232 278) rotate(-14)">
     <ellipse cx="0" cy="-58" rx="78" ry="72" fill="url(#bud)"/>
-    <ellipse cx="-50" cy="-52" rx="22" ry="34" fill="#1f2340" opacity="0.85"/>
+    <ellipse cx="-50" cy="-52" rx="22" ry="34" fill="#240046"/>
     <rect x="-8" y="-6" width="52" height="150" rx="26" fill="url(#bud)"/>
-    <rect x="-8" y="128" width="52" height="16" rx="8" fill="#c3c8d8"/>
+    <rect x="-8" y="128" width="52" height="16" rx="8" fill="#c77dff"/>
   </g>
-  <g stroke="#ffffff" stroke-width="22" stroke-linecap="round" fill="none">
+  <g stroke="#e0aaff" stroke-width="22" stroke-linecap="round" fill="none">
     <path d="M352 150 L384 118"/>
     <path d="M370 204 L414 196"/>
     <path d="M318 118 L326 76"/>

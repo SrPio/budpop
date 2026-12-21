@@ -1,12 +1,48 @@
-# BudPop
+<p align="center">
+  <img src="docs/images/hero.webp" alt="BudPop: your earbuds' battery, the way your phone shows it, now on Windows" width="100%" />
+</p>
+
+<p align="center">
+  <a href="https://github.com/SrPio/budpop/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/SrPio/budpop?style=flat-square&color=6366f1" /></a>
+  <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-3b82f6?style=flat-square" />
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/SrPio/budpop?style=flat-square&color=7c3aed" /></a>
+  <img alt="Built with Rust and Tauri" src="https://img.shields.io/badge/built%20with-Rust%20%2B%20Tauri-f97316?style=flat-square" />
+</p>
+
+<p align="center">
+  <b><a href="https://github.com/SrPio/budpop/releases/latest">Download for Windows</a></b>
+</p>
 
 A small Windows app that pops up a notification with the battery of your wireless earbuds when they connect, the way phones do.
+
+<table>
+  <tr>
+    <td width="38%" align="center"><img src="docs/images/popup-animation.webp" alt="The large popup sliding in while the case opens" /></td>
+    <td>
 
 - **Compact popup**: sits in the bottom right corner like a regular Windows notification, with a still render of the earbuds and the battery of each bud and the case.
 - **Large popup**: same corner, with an animated 3D model (the case opens, the buds lift out, the model turns slowly) and battery rings.
 - **Tray menu**: right-click the tray icon to see the battery of every connected headset; click one to show its popup again.
 - **Dashboard** (left-click the tray icon): live battery of connected earbuds, popup settings, low battery alert, launch at sign-in.
 - Runs in the system tray, never steals keyboard focus, and closes itself after a few seconds.
+
+</td>
+  </tr>
+</table>
+
+## Screenshots
+
+**Two popup styles**, both in the corner above the taskbar:
+
+![Compact and large popups above the taskbar](docs/images/popups.webp)
+
+**Dashboard** with live battery and settings:
+
+![BudPop dashboard with two connected headsets](docs/images/dashboard.webp)
+
+**Detailed 3D models** for each kind of headset:
+
+![3D models for AirPods Pro, AirPods 4, AirPods, stemless buds and headphones](docs/images/models.webp)
 
 ## Download
 
