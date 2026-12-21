@@ -223,6 +223,9 @@ onBeforeUnmount(() => {
 .subtitle {
   font-size: 12.5px;
   color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Compact: toast sized, still image of the model. */
@@ -233,19 +236,28 @@ onBeforeUnmount(() => {
   padding: 10px 14px 10px 8px;
 }
 .thumb {
-  width: 72px;
-  height: 72px;
+  width: 64px;
+  height: 64px;
   flex: none;
 }
 .compact .info {
+  flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
+/* Keep the name clear of the close button. */
+.compact .app,
+.compact .title {
+  padding-right: 18px;
+}
+/* Three chips fit on one line at 100%; with larger text they wrap instead of
+   running past the card. */
 .chips {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 2px 10px;
   margin-top: 4px;
 }
 

@@ -17,7 +17,7 @@ impl PopupMode {
     /// the card so its shadow is not clipped.
     pub fn window_size(self) -> (f64, f64) {
         match self {
-            PopupMode::Compact => (372.0, 128.0),
+            PopupMode::Compact => (392.0, 136.0),
             PopupMode::Large => (392.0, 300.0),
         }
     }
