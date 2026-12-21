@@ -1,0 +1,546 @@
+/**
+ * 3D headsets rendered with three.js.
+ *
+ * Each headset is drawn with a GLB model from `public/models` when one is
+ * available (`<model-slug>.glb`, then `<family>.glb`), otherwise with a
+ * generic shape built from primitives (stem buds, stemless buds, headphones).
+ */
+import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import type { ShapeFamily } from "./types";
+
+/** Folder (under `public/`) where optional GLB models live. */
+const MODELS_URL = "/models/";
+/** Node names that drive the open animation, in procedural and GLB models. */
+export const PART_LID = "lid";
+export const PART_BUD_LEFT = "bud_left";
+export const PART_BUD_RIGHT = "bud_right";
+/** Default lid rotation (radians, around its local X axis) when fully open. */
+const DEFAULT_LID_ANGLE = -1.85;
+/** Default bud lift when fully open, as a fraction of the model height. */
+const DEFAULT_BUD_LIFT = 0.22;
+
+interface Palette {
+  shell: THREE.MeshPhysicalMaterial;
+  inner: THREE.MeshStandardMaterial;
+  dark: THREE.MeshStandardMaterial;
+  metal: THREE.MeshStandardMaterial;
+  led: THREE.MeshStandardMaterial;
+}
+
+export interface HeadsetModel {
+  root: THREE.Object3D;
+  /** 0 = closed / buds stowed, 1 = lid open and buds lifted. */
+  setOpen(progress: number): void;
+  dispose(): void;
+}
+
+function createPalette(color: string): Palette {
+  const base = new THREE.Color(color);
+  return {
+    shell: new THREE.MeshPhysicalMaterial({
+      name: "shell",
+      color: base,
+      roughness: 0.32,
+      metalness: 0,
+      clearcoat: 0.8,
+      clearcoatRoughness: 0.22,
+    }),
+    inner: new THREE.MeshStandardMaterial({
+      color: base.clone().multiplyScalar(0.72),
+      roughness: 0.7,
+    }),
+    dark: new THREE.MeshStandardMaterial({ color: 0x1c1c21, roughness: 0.55 }),
+    metal: new THREE.MeshStandardMaterial({ color: 0xa3a3ab, metalness: 0.85, roughness: 0.3 }),
+    led: new THREE.MeshStandardMaterial({
+      color: 0x38d16a,
+      emissive: 0x38d16a,
+      emissiveIntensity: 1.4,
+    }),
+  };
+}
+
+function mesh(geometry: THREE.BufferGeometry, material: THREE.Material) {
+  const m = new THREE.Mesh(geometry, material);
+  m.castShadow = false;
+  m.receiveShadow = false;
+  return m;
+}
+
+/** Bud with a round head and a long stem. `side` mirrors it for the right ear. */
+function stemBud(p: Palette, side: 1 | -1) {
+  const bud = new THREE.Group();
+  const head = mesh(new THREE.SphereGeometry(0.24, 48, 32), p.shell);
+  head.scale.set(1, 0.92, 1.08);
+  bud.add(head);
+
+  const tip = mesh(new THREE.SphereGeometry(0.13, 32, 16), p.dark);
+  tip.scale.set(0.45, 0.9, 0.9);
+  tip.position.set(-0.2 * side, 0.02, 0.06);
+  bud.add(tip);
+
+  const grille = mesh(new THREE.CircleGeometry(0.05, 24), p.dark);
+  grille.position.set(0, 0.02, 0.262);
+  bud.add(grille);
+
+  const stem = mesh(new THREE.CapsuleGeometry(0.07, 0.6, 8, 24), p.shell);
+  stem.position.set(0.02 * side, -0.44, 0);
+  bud.add(stem);
+
+  const cap = mesh(new THREE.CylinderGeometry(0.071, 0.071, 0.03, 24), p.metal);
+  cap.position.set(0.02 * side, -0.8, 0);
+  bud.add(cap);
+  return bud;
+}
+
+/** Stemless "bean" bud with a nozzle and ear tip. */
+function beanBud(p: Palette, side: 1 | -1) {
+  const bud = new THREE.Group();
+  const body = mesh(new THREE.SphereGeometry(0.28, 48, 32), p.shell);
+  body.scale.set(1.08, 0.8, 0.92);
+  bud.add(body);
+
+  const face = mesh(new THREE.CircleGeometry(0.17, 40), p.inner);
+  face.position.set(0, 0, 0.262);
+  bud.add(face);
+
+  const nozzle = mesh(new THREE.CylinderGeometry(0.085, 0.1, 0.2, 32), p.dark);
+  nozzle.rotation.z = (Math.PI / 2) * side;
+  nozzle.rotation.y = 0.35 * side;
+  nozzle.position.set(-0.3 * side, -0.02, -0.06);
+  bud.add(nozzle);
+
+  const tip = mesh(new THREE.SphereGeometry(0.11, 32, 16), p.dark);
+  tip.scale.set(0.8, 1, 1);
+  tip.position.set(-0.41 * side, -0.02, -0.1);
+  bud.add(tip);
+  return bud;
+}
+
+interface CaseSpec {
+  width: number;
+  baseHeight: number;
+  lidHeight: number;
+  depth: number;
+  radius: number;
+  budSpacing: number;
+  budRest: number;
+  budLift: number;
+  makeBud: (p: Palette, side: 1 | -1) => THREE.Group;
+  budTilt: number;
+}
+
+const CASES: Record<"stem" | "bean", CaseSpec> = {
+  stem: {
+    width: 1.5,
+    baseHeight: 1.06,
+    lidHeight: 0.42,
+    depth: 0.68,
+    radius: 0.3,
+    budSpacing: 0.3,
+    budRest: 0.28,
+    budLift: 0.42,
+    makeBud: stemBud,
+    budTilt: 0,
+  },
+  bean: {
+    width: 1.6,
+    baseHeight: 0.62,
+    lidHeight: 0.38,
+    depth: 0.92,
+    radius: 0.3,
+    budSpacing: 0.4,
+    budRest: 0.22,
+    budLift: 0.36,
+    makeBud: beanBud,
+    budTilt: -0.5,
+  },
+};
+
+function caseModel(p: Palette, spec: CaseSpec): HeadsetModel {
+  const root = new THREE.Group();
+  const top = spec.baseHeight / 2;
+
+  const base = mesh(
+    new RoundedBoxGeometry(spec.width, spec.baseHeight, spec.depth, 6, spec.radius),
+    p.shell,
+  );
+  root.add(base);
+
+  // Inner tray, kept within the flat part of the rounded top face.
+  const flat = 2 * spec.radius + 0.04;
+  const well = mesh(
+    new RoundedBoxGeometry(spec.width - flat, 0.02, Math.max(spec.depth - flat, 0.1), 2, 0.01),
+    p.inner,
+  );
+  well.position.y = top + 0.002;
+  root.add(well);
+
+  const led = mesh(new THREE.SphereGeometry(0.025, 16, 8), p.led);
+  led.position.set(0, top - 0.22, spec.depth / 2 + 0.002);
+  root.add(led);
+
+  // Lid hinges on the back top edge.
+  const hinge = new THREE.Group();
+  hinge.name = PART_LID;
+  hinge.position.set(0, top, -spec.depth / 2);
+  const lid = mesh(
+    new RoundedBoxGeometry(spec.width, spec.lidHeight, spec.depth, 6, Math.min(spec.radius, spec.lidHeight / 2 - 0.01)),
+    p.shell,
+  );
+  lid.position.set(0, spec.lidHeight / 2, spec.depth / 2);
+  hinge.add(lid);
+  root.add(hinge);
+
+  const buds = ([1, -1] as const).map((side) => {
+    const bud = spec.makeBud(p, side);
+    // Left bud sits on the viewer's right, as when looking into an open case.
+    bud.position.set(-spec.budSpacing * side, spec.budRest, 0.02);
+    bud.rotation.x = spec.budTilt;
+    bud.name = side === 1 ? PART_BUD_LEFT : PART_BUD_RIGHT;
+    root.add(bud);
+    return bud;
+  });
+
+  return {
+    root,
+    setOpen(progress) {
+      const t = THREE.MathUtils.clamp(progress, 0, 1);
+      hinge.rotation.x = -1.85 * t;
+      const lift = THREE.MathUtils.smoothstep(t, 0.35, 1) * spec.budLift;
+      for (const bud of buds) bud.position.y = spec.budRest + lift;
+      led.visible = t > 0.2;
+    },
+    dispose: () => disposeTree(root),
+  };
+}
+
+function headphonesModel(p: Palette): HeadsetModel {
+  const root = new THREE.Group();
+
+  const band = mesh(new THREE.TorusGeometry(0.72, 0.06, 20, 80, Math.PI), p.metal);
+  band.position.y = 0.22;
+  root.add(band);
+
+  const canopy = mesh(new THREE.TorusGeometry(0.66, 0.09, 20, 80, Math.PI * 0.8), p.inner);
+  canopy.rotation.z = Math.PI * 0.1;
+  canopy.position.y = 0.2;
+  root.add(canopy);
+
+  for (const side of [1, -1]) {
+    const arm = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.34, 16), p.metal);
+    arm.position.set(0.72 * side, 0.08, 0);
+    root.add(arm);
+
+    const cup = mesh(new RoundedBoxGeometry(0.34, 0.66, 0.56, 6, 0.16), p.shell);
+    cup.position.set(0.74 * side, -0.32, 0);
+    root.add(cup);
+
+    const cushion = mesh(new RoundedBoxGeometry(0.12, 0.6, 0.5, 4, 0.06), p.dark);
+    cushion.position.set(0.54 * side, -0.32, 0);
+    root.add(cushion);
+  }
+
+  return { root, setOpen: () => {}, dispose: () => disposeTree(root) };
+}
+
+/** Centres the model and scales it to a common size, measured fully open. */
+function normalize(model: HeadsetModel): HeadsetModel {
+  model.setOpen(1);
+  const box = new THREE.Box3().setFromObject(model.root);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const pivot = new THREE.Group();
+  model.root.position.sub(center);
+  pivot.add(model.root);
+  pivot.scale.setScalar(2.0 / Math.max(size.x, size.y, size.z, 1e-6));
+  model.setOpen(0);
+  return { root: pivot, setOpen: model.setOpen, dispose: model.dispose };
+}
+
+/** Generic procedural model for a family. */
+export function buildHeadset(family: ShapeFamily, color: string): HeadsetModel {
+  const palette = createPalette(color);
+  const model =
+    family === "headphones" ? headphonesModel(palette) : caseModel(palette, CASES[family]);
+  return normalize(model);
+}
+
+/** File name used to look up a model specific GLB, e.g. "airpods-pro-2". */
+export function modelSlug(model: string): string {
+  return model
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+/** Loaded scenes by file name; `null` when the file is missing or invalid. */
+const gltfScenes = new Map<string, Promise<THREE.Group | null>>();
+
+function loadGltf(name: string): Promise<THREE.Group | null> {
+  let scene = gltfScenes.get(name);
+  if (!scene) {
+    scene = loader.loadAsync(`${MODELS_URL}${name}.glb`).then(
+      (gltf) => gltf.scene,
+      () => null,
+    );
+    gltfScenes.set(name, scene);
+  }
+  return scene;
+}
+
+/**
+ * Wraps a GLB scene as a headset model.
+ *
+ * - Materials named like `shell`, `body` or `case` take the user's model colour.
+ * - A node named `lid` rotates around its own X axis to open. Its pivot must sit
+ *   on the hinge. The angle can be overridden with the glTF extra `openAngle`.
+ * - Nodes named `bud_left` / `bud_right` rise along their parent's Y axis. The
+ *   distance can be overridden with the glTF extra `lift` (model units).
+ */
+export function headsetFromGltf(source: THREE.Object3D, color: string): HeadsetModel {
+  // Geometry and textures stay shared with the cached scene; only tinted
+  // materials are cloned, and only those are disposed.
+  const root = source.clone(true);
+  const owned: THREE.Material[] = [];
+  const tint = new THREE.Color(color);
+  root.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    const replace = (m: THREE.Material) => {
+      if (!/shell|body|case/i.test(m.name) || !("color" in m)) return m;
+      const copy = m.clone() as THREE.Material & { color: THREE.Color };
+      copy.color.copy(tint);
+      owned.push(copy);
+      return copy;
+    };
+    obj.material = Array.isArray(obj.material) ? obj.material.map(replace) : replace(obj.material);
+  });
+
+  const height = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3()).y;
+  const lid = root.getObjectByName(PART_LID);
+  const lidRest = lid?.rotation.x ?? 0;
+  const lidAngle = Number(lid?.userData.openAngle ?? DEFAULT_LID_ANGLE);
+  const buds = [PART_BUD_LEFT, PART_BUD_RIGHT]
+    .map((name) => root.getObjectByName(name))
+    .filter((bud): bud is THREE.Object3D => !!bud)
+    .map((bud) => {
+      // Lift is given in model units; convert to the bud parent's space.
+      const parentScale = bud.parent ? bud.parent.getWorldScale(new THREE.Vector3()).y : 1;
+      const lift = Number(bud.userData.lift ?? height * DEFAULT_BUD_LIFT) / (parentScale || 1);
+      return { bud, rest: bud.position.y, lift };
+    });
+
+  return normalize({
+    root,
+    setOpen(progress) {
+      const t = THREE.MathUtils.clamp(progress, 0, 1);
+      if (lid) lid.rotation.x = lidRest + lidAngle * t;
+      const rise = THREE.MathUtils.smoothstep(t, 0.35, 1);
+      for (const { bud, rest, lift } of buds) bud.position.y = rest + lift * rise;
+    },
+    dispose: () => owned.forEach((m) => m.dispose()),
+  });
+}
+
+/**
+ * Best available model: `<model-slug>.glb`, then `<family>.glb`, then the
+ * procedural shape.
+ */
+export async function loadHeadset(
+  family: ShapeFamily,
+  color: string,
+  model?: string,
+): Promise<HeadsetModel> {
+  const names = [model ? modelSlug(model) : "", family].filter(Boolean);
+  for (const name of names) {
+    const scene = await loadGltf(name);
+    if (scene) return headsetFromGltf(scene, color);
+  }
+  return buildHeadset(family, color);
+}
+
+function disposeTree(root: THREE.Object3D) {
+  const materials = new Set<THREE.Material>();
+  root.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      obj.geometry.dispose();
+      materials.add(obj.material as THREE.Material);
+    }
+  });
+  materials.forEach((m) => m.dispose());
+}
+
+function createStage(renderer: THREE.WebGLRenderer) {
+  const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  pmrem.dispose();
+  scene.environment = environment;
+
+  const key = new THREE.DirectionalLight(0xffffff, 1.6);
+  key.position.set(2, 3, 4);
+  scene.add(key);
+  const rim = new THREE.DirectionalLight(0xffffff, 0.7);
+  rim.position.set(-3, 1, -2);
+  scene.add(rim);
+
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+  camera.position.set(0, 0.7, 4.8);
+  camera.lookAt(0, -0.04, 0);
+  return { scene, camera, environment };
+}
+
+/** Radius of the sphere enclosing the model fully open, in any rotation. */
+function modelRadius(model: HeadsetModel): number {
+  model.setOpen(1);
+  const sphere = new THREE.Box3()
+    .setFromObject(model.root)
+    .getBoundingSphere(new THREE.Sphere());
+  model.setOpen(0);
+  return sphere.radius;
+}
+
+/** Moves the camera so a sphere of `radius` fits the view at this aspect. */
+function fitCamera(camera: THREE.PerspectiveCamera, radius: number, aspect: number) {
+  camera.aspect = aspect;
+  const vertical = THREE.MathUtils.degToRad(camera.fov);
+  const horizontal = 2 * Math.atan(Math.tan(vertical / 2) * aspect);
+  // The bounding sphere of a box overestimates its outline; allow a little overlap.
+  const distance = (radius * 0.9) / Math.sin(Math.min(vertical, horizontal) / 2);
+  camera.position.set(0, distance * 0.15, distance);
+  camera.lookAt(0, 0, 0);
+  camera.updateProjectionMatrix();
+}
+
+function createRenderer(canvas: HTMLCanvasElement, preserveDrawingBuffer = false) {
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: true,
+    alpha: true,
+    preserveDrawingBuffer,
+    powerPreference: "low-power",
+  });
+  renderer.setClearColor(0x000000, 0);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  return renderer;
+}
+
+const easeOutCubic = (t: number) => 1 - Math.pow(1 - THREE.MathUtils.clamp(t, 0, 1), 3);
+
+/** Live, animated scene: lid opens, buds rise and the model turns slowly. */
+export class HeadsetScene {
+  private renderer: THREE.WebGLRenderer;
+  private scene: THREE.Scene;
+  private camera: THREE.PerspectiveCamera;
+  private environment: THREE.Texture;
+  private model: HeadsetModel;
+  private frame = 0;
+  private startedAt = 0;
+  private resizeObserver: ResizeObserver;
+  private radius: number;
+
+  static async create(
+    canvas: HTMLCanvasElement,
+    family: ShapeFamily,
+    color: string,
+    model?: string,
+  ): Promise<HeadsetScene> {
+    return new HeadsetScene(canvas, await loadHeadset(family, color, model));
+  }
+
+  private constructor(
+    private canvas: HTMLCanvasElement,
+    model: HeadsetModel,
+  ) {
+    this.renderer = createRenderer(canvas);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const stage = createStage(this.renderer);
+    this.scene = stage.scene;
+    this.camera = stage.camera;
+    this.environment = stage.environment;
+    this.model = model;
+    this.radius = modelRadius(model);
+    this.model.root.rotation.x = 0.12;
+    this.scene.add(this.model.root);
+    this.resizeObserver = new ResizeObserver(() => this.resize());
+    this.resizeObserver.observe(canvas);
+    this.resize();
+  }
+
+  start() {
+    this.startedAt = performance.now();
+    const loop = (now: number) => {
+      const t = (now - this.startedAt) / 1000;
+      this.model.setOpen(easeOutCubic((t - 0.25) / 0.9));
+      // Settle in from a three-quarter view, then keep turning slowly.
+      this.model.root.rotation.y = -0.6 + t * 0.75;
+      this.renderer.render(this.scene, this.camera);
+      this.frame = requestAnimationFrame(loop);
+    };
+    this.frame = requestAnimationFrame(loop);
+  }
+
+  stop() {
+    cancelAnimationFrame(this.frame);
+    this.frame = 0;
+  }
+
+  dispose() {
+    this.stop();
+    this.resizeObserver.disconnect();
+    this.model.dispose();
+    this.environment.dispose();
+    this.renderer.dispose();
+  }
+
+  private resize() {
+    const { clientWidth: w, clientHeight: h } = this.canvas;
+    if (w === 0 || h === 0) return;
+    this.renderer.setSize(w, h, false);
+    fitCamera(this.camera, this.radius, w / h);
+  }
+}
+
+const snapshots = new Map<string, Promise<string>>();
+
+/** Still image of the open headset, cached per model, colour and size. */
+export function renderSnapshot(
+  family: ShapeFamily,
+  color: string,
+  size = 160,
+  model?: string,
+): Promise<string> {
+  const key = `${model ?? ""}|${family}|${color}|${size}`;
+  let url = snapshots.get(key);
+  if (!url) {
+    url = loadHeadset(family, color, model).then((headset) => snapshot(headset, size));
+    snapshots.set(key, url);
+  }
+  return url;
+}
+
+function snapshot(model: HeadsetModel, size: number): string {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const renderer = createRenderer(canvas, true);
+  renderer.setSize(size, size, false);
+  const { scene, camera, environment } = createStage(renderer);
+  fitCamera(camera, modelRadius(model), 1);
+  model.setOpen(1);
+  model.root.rotation.set(0.12, -0.55, 0);
+  scene.add(model.root);
+  renderer.render(scene, camera);
+  const url = canvas.toDataURL("image/png");
+
+  model.dispose();
+  environment.dispose();
+  renderer.dispose();
+  renderer.forceContextLoss();
+  return url;
+}

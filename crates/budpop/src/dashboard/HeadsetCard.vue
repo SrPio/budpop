@@ -1,0 +1,101 @@
+<script setup lang="ts">
+import { computed, ref, watchEffect } from "vue";
+import { batteryItems, SOURCE_LABELS, type HeadsetState } from "../shared/types";
+import { renderSnapshot } from "../shared/scene";
+import BatteryRing from "../shared/BatteryRing.vue";
+
+const props = defineProps<{ headset: HeadsetState; color: string }>();
+defineEmits<{ preview: [id: string] }>();
+
+const items = computed(() => batteryItems(props.headset));
+const image = ref("");
+let request = 0;
+watchEffect(async () => {
+  const current = ++request;
+  const { family, model } = props.headset;
+  const url = await renderSnapshot(family, props.color, 192, model);
+  // Ignore results of a request superseded by a newer one.
+  if (current === request) image.value = url;
+});
+const inEar = computed(() => {
+  const { leftInEar, rightInEar } = props.headset;
+  if (leftInEar === null && rightInEar === null) return null;
+  const parts = [leftInEar && "left", rightInEar && "right"].filter(Boolean);
+  return parts.length ? `In ear: ${parts.join(" and ")}` : "Not in ear";
+});
+</script>
+
+<template>
+  <article class="headset">
+    <img v-if="image" :src="image" alt="" class="image" draggable="false" />
+    <div class="body">
+      <div class="head">
+        <div>
+          <h3>{{ headset.model }}</h3>
+          <p class="meta">
+            {{ headset.name }}<template v-if="inEar"> · {{ inEar }}</template>
+          </p>
+        </div>
+        <button class="btn" @click="$emit('preview', headset.id)">Show popup</button>
+      </div>
+      <div v-if="items.length" class="rings">
+        <BatteryRing
+          v-for="item in items"
+          :key="item.key"
+          :level="item.level"
+          :charging="item.charging"
+          :label="item.label"
+          :size="62"
+        />
+      </div>
+      <p v-else class="empty">Waiting for battery data…</p>
+      <p class="source">{{ SOURCE_LABELS[headset.source] }}</p>
+    </div>
+  </article>
+</template>
+
+<style scoped>
+.headset {
+  display: flex;
+  gap: 16px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.image {
+  width: 112px;
+  height: 112px;
+  flex: none;
+}
+.body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+}
+h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+}
+.meta,
+.source,
+.empty {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.rings {
+  display: flex;
+  gap: 22px;
+}
+</style>

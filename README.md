@@ -1,0 +1,86 @@
+# BudPop
+
+A small Windows app that pops up a notification with the battery of your wireless earbuds when they connect, the way phones do.
+
+- **Compact popup**: sits in the bottom right corner like a regular Windows notification, with a still render of the earbuds and the battery of each bud and the case.
+- **Large popup**: same corner, with an animated 3D model (the case opens, the buds lift out, the model turns slowly) and battery rings.
+- **Dashboard**: live battery of connected earbuds, popup settings, low battery alert, launch at sign-in.
+- Runs in the system tray, never steals keyboard focus, and closes itself after a few seconds.
+
+## Supported earbuds
+
+| Family | How battery is read | Detail |
+|---|---|---|
+| AirPods, AirPods Pro, AirPods Max, Beats | Apple proximity broadcast (BLE) | Left, right, case, charging, in-ear, lid |
+| Earbuds with Google Fast Pair (many Redmi/Xiaomi, Pixel Buds, Sony, JBL...) | Fast Pair battery broadcast (BLE) | Left, right, case, charging |
+| Redmi / Xiaomi models with their own broadcast | Xiaomi broadcast (BLE) | Added per model from captures, see below |
+| Any other Bluetooth headset | Battery level reported by Windows | One combined level |
+
+### Adding a headset that is not detected
+
+Open the dashboard, go to **Teach BudPop a new headset** and press **Start recording**. Follow the steps (close the case, open it, take the buds out...). BudPop records what nearby devices broadcast into a `.jsonl` file under `%APPDATA%\app.budpop.desktop\captures`, with Bluetooth addresses anonymised. Note the battery levels your phone shows during the recording; together with the file they are enough to add the format to `crates/budpop-bt/src/protocols/xiaomi.rs` and a test in `crates/budpop-bt/tests/fixtures`.
+
+You can also start a 60 second recording from the command line:
+
+```powershell
+budpop.exe --capture
+```
+
+## Requirements
+
+- Windows 10 (1809) or newer, Bluetooth 4.0+ adapter with BLE.
+- Earbuds paired in **Settings › Bluetooth & devices**.
+
+## Building from source
+
+Tools: [Rust](https://rustup.rs) (MSVC toolchain), Visual Studio Build Tools with the C++ workload, Node.js 20+ and [pnpm](https://pnpm.io).
+
+```powershell
+cd crates/budpop
+pnpm install
+pnpm tauri dev      # run in development mode
+pnpm tauri build    # MSI and NSIS installers in target/release/bundle
+```
+
+Tests for the protocol parsers and the headset tracker:
+
+```powershell
+cargo test --workspace
+```
+
+Useful flags while developing (a second launch forwards them to the running instance):
+
+| Flag | Effect |
+|---|---|
+| `--preview`, `--preview=compact`, `--preview=large` | Show a sample popup |
+| `--capture` | Record advertisements for 60 seconds |
+| `--minimized` | Start in the tray (used by launch at sign-in) |
+
+> If Windows **Smart App Control** is on, it blocks the unsigned executables that `cargo` builds. Development needs it turned off, and release builds should be code-signed.
+
+## Project layout
+
+```
+crates/
+  budpop-bt/            Bluetooth core (Rust, no UI)
+    src/protocols/      Apple, Fast Pair and Xiaomi advertisement parsers
+    src/tracker.rs      Matches connected headsets with nearby advertisements
+    src/catalog.rs      Brand, model and shape from the Windows device info
+    src/capture.rs      Anonymised advertisement recorder
+    src/win/            Windows Runtime watchers (BLE, paired devices, battery)
+  budpop/               Desktop app (Tauri 2 + Vue 3 + three.js)
+    src-tauri/          Engine thread, popup window placement, tray, settings
+    src/popup/          Popup window
+    src/dashboard/      Dashboard window
+    src/shared/         3D scene, battery components, types
+```
+
+The 3D models are generic shapes built in code (`src/shared/scene.ts`), one per family: earbuds with a stem, stemless earbuds and over-ear headphones. Detailed GLB models can replace them per model or per family by dropping files into `crates/budpop/public/models/`, see [docs/3d-models.md](docs/3d-models.md).
+
+## Disclaimer
+
+BudPop is an independent project. It is not affiliated with, endorsed or sponsored by Apple, Xiaomi, Google or any headset maker. AirPods, Beats, Redmi, Xiaomi and Fast Pair are trademarks of their respective owners and are used only to describe compatibility.
+
+## License
+
+[MIT](LICENSE). Third party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
