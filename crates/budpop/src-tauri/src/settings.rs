@@ -18,7 +18,7 @@ impl PopupMode {
     pub fn window_size(self) -> (f64, f64) {
         match self {
             PopupMode::Compact => (392.0, 136.0),
-            PopupMode::Large => (392.0, 300.0),
+            PopupMode::Large => (316.0, 344.0),
         }
     }
 }

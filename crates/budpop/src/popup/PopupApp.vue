@@ -278,6 +278,6 @@ onBeforeUnmount(() => {
 .rings {
   display: flex;
   justify-content: center;
-  gap: 26px;
+  gap: 20px;
 }
 </style>

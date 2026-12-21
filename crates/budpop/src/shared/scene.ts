@@ -407,25 +407,47 @@ function createStage(renderer: THREE.WebGLRenderer) {
   return { scene, camera, environment };
 }
 
-/** Radius of the sphere enclosing the model fully open, in any rotation. */
-function modelRadius(model: HeadsetModel): number {
-  model.setOpen(1);
-  const sphere = new THREE.Box3()
-    .setFromObject(model.root)
-    .getBoundingSphere(new THREE.Sphere());
-  model.setOpen(0);
-  return sphere.radius;
+/** Space the model takes while fully open and turning around its Y axis. */
+interface Extent {
+  /** Largest distance of any vertex from the Y axis. */
+  radial: number;
+  halfHeight: number;
+  centerY: number;
 }
 
-/** Moves the camera so a sphere of `radius` fits the view at this aspect. */
-function fitCamera(camera: THREE.PerspectiveCamera, radius: number, aspect: number) {
+function modelExtent(model: HeadsetModel): Extent {
+  model.setOpen(1);
+  model.root.updateWorldMatrix(true, true);
+  let radial = 0;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  const v = new THREE.Vector3();
+  model.root.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    const pos = obj.geometry.getAttribute("position");
+    // Every few vertices is plenty for framing and keeps this fast.
+    const step = Math.max(1, Math.floor(pos.count / 4000));
+    for (let i = 0; i < pos.count; i += step) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld);
+      radial = Math.max(radial, Math.hypot(v.x, v.z));
+      minY = Math.min(minY, v.y);
+      maxY = Math.max(maxY, v.y);
+    }
+  });
+  model.setOpen(0);
+  return { radial, halfHeight: (maxY - minY) / 2, centerY: (minY + maxY) / 2 };
+}
+
+/** Moves the camera so the turning model fills the view at this aspect. */
+function fitCamera(camera: THREE.PerspectiveCamera, extent: Extent, aspect: number, margin = 1.08) {
   camera.aspect = aspect;
-  const vertical = THREE.MathUtils.degToRad(camera.fov);
-  const horizontal = 2 * Math.atan(Math.tan(vertical / 2) * aspect);
-  // The bounding sphere of a box overestimates its outline; allow a little overlap.
-  const distance = (radius * 0.9) / Math.sin(Math.min(vertical, horizontal) / 2);
-  camera.position.set(0, distance * 0.15, distance);
-  camera.lookAt(0, 0, 0);
+  const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  const tanH = tanV * aspect;
+  // Distance to the turning axis; the nearest point of the model is `radial`
+  // closer, so frame from there.
+  const distance = extent.radial + margin * Math.max(extent.halfHeight / tanV, extent.radial / tanH);
+  camera.position.set(0, extent.centerY + distance * 0.12, distance);
+  camera.lookAt(0, extent.centerY, 0);
   camera.updateProjectionMatrix();
 }
 
@@ -456,7 +478,7 @@ export class HeadsetScene {
   private frame = 0;
   private startedAt = 0;
   private resizeObserver: ResizeObserver;
-  private radius: number;
+  private extent: Extent;
 
   static async create(
     canvas: HTMLCanvasElement,
@@ -478,7 +500,7 @@ export class HeadsetScene {
     this.camera = stage.camera;
     this.environment = stage.environment;
     this.model = model;
-    this.radius = modelRadius(model);
+    this.extent = modelExtent(model);
     this.model.root.rotation.x = 0.12;
     this.scene.add(this.model.root);
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -516,7 +538,7 @@ export class HeadsetScene {
     const { clientWidth: w, clientHeight: h } = this.canvas;
     if (w === 0 || h === 0) return;
     this.renderer.setSize(w, h, false);
-    fitCamera(this.camera, this.radius, w / h);
+    fitCamera(this.camera, this.extent, w / h);
   }
 }
 
@@ -544,7 +566,7 @@ function snapshot(model: HeadsetModel, size: number): string {
   const renderer = createRenderer(canvas, true);
   renderer.setSize(size, size, false);
   const { scene, camera, environment } = createStage(renderer);
-  fitCamera(camera, modelRadius(model), 1);
+  fitCamera(camera, modelExtent(model), 1);
   model.setOpen(1);
   model.root.rotation.set(0.12, -0.55, 0);
   scene.add(model.root);
