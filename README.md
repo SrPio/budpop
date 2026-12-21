@@ -4,8 +4,8 @@ A small Windows app that pops up a notification with the battery of your wireles
 
 - **Compact popup**: sits in the bottom right corner like a regular Windows notification, with a still render of the earbuds and the battery of each bud and the case.
 - **Large popup**: same corner, with an animated 3D model (the case opens, the buds lift out, the model turns slowly) and battery rings.
-- **Battery flyout**: click the tray icon to see the battery of every connected headset at a glance, without opening the dashboard.
-- **Dashboard** (right-click the tray icon, or **Open BudPop** in the flyout): live battery of connected earbuds, popup settings, low battery alert, launch at sign-in.
+- **Tray menu**: right-click the tray icon to see the battery of every connected headset; click one to show its popup again.
+- **Dashboard** (left-click the tray icon): live battery of connected earbuds, popup settings, low battery alert, launch at sign-in.
 - Runs in the system tray, never steals keyboard focus, and closes itself after a few seconds.
 
 ## Supported earbuds
@@ -55,7 +55,6 @@ Useful flags while developing (a second launch forwards them to the running inst
 |---|---|
 | `--preview`, `--preview=compact`, `--preview=large` | Show a sample popup |
 | `--capture` | Record advertisements for 60 seconds |
-| `--flyout` | Open the battery flyout of the running instance |
 | `--minimized` | Start in the tray (used by launch at sign-in) |
 
 > If Windows **Smart App Control** is on, it blocks the unsigned executables that `cargo` builds. Development needs it turned off, and release builds should be code-signed.
@@ -74,7 +73,6 @@ crates/
     src-tauri/          Engine thread, popup window placement, tray, settings
     src/popup/          Popup window
     src/dashboard/      Dashboard window
-    src/flyout/         Battery flyout opened from the tray icon
     src/shared/         3D scene, battery components, types
 ```
 

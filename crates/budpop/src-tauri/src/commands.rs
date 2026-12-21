@@ -3,7 +3,6 @@ use tauri::{AppHandle, State};
 use tauri_plugin_autostart::ManagerExt;
 
 use crate::engine::EngineStatus;
-use crate::flyout;
 use crate::popup::{self, PopupPayload, PopupReason};
 use crate::settings::{PopupMode, Settings};
 use crate::{show_dashboard, AppState};
@@ -89,20 +88,7 @@ pub fn take_pending_popup(state: State<AppState>) -> Option<PopupPayload> {
 #[tauri::command]
 pub fn open_dashboard(app: AppHandle) {
     popup::hide(&app);
-    flyout::hide(&app);
     show_dashboard(&app);
-}
-
-/// Shows the tray flyout at the given height (logical pixels), or resizes it
-/// when already open.
-#[tauri::command]
-pub fn show_flyout(app: AppHandle, height: f64) {
-    flyout::show(&app, height);
-}
-
-#[tauri::command]
-pub fn hide_flyout(app: AppHandle) {
-    flyout::hide(&app);
 }
 
 #[tauri::command]

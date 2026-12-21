@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions for the dashboard, popup and flyout windows",
-  "windows": ["main", "popup", "flyout"],
+  "description": "Permissions for the dashboard and popup windows",
+  "windows": ["main", "popup"],
   "permissions": ["core:default"]
 }

@@ -43,7 +43,7 @@ impl PopupPayload {
 /// Applies the window styles the popup needs. Call once at startup.
 pub fn prepare(window: &WebviewWindow) {
     #[cfg(windows)]
-    win32::make_tool_window(window, false);
+    win32::make_tool_window(window);
 }
 
 pub fn show(app: &AppHandle, payload: PopupPayload) {
@@ -90,12 +90,12 @@ fn place_bottom_right(window: &WebviewWindow, mode: PopupMode) {
 }
 
 #[cfg(windows)]
-pub(crate) fn work_area(_window: &WebviewWindow) -> (i32, i32, i32, i32) {
+fn work_area(_window: &WebviewWindow) -> (i32, i32, i32, i32) {
     win32::primary_work_area()
 }
 
 #[cfg(not(windows))]
-pub(crate) fn work_area(window: &WebviewWindow) -> (i32, i32, i32, i32) {
+fn work_area(window: &WebviewWindow) -> (i32, i32, i32, i32) {
     window
         .primary_monitor()
         .ok()
@@ -138,7 +138,7 @@ pub fn sample_headset(family: ShapeFamily) -> HeadsetState {
 }
 
 #[cfg(windows)]
-pub(crate) mod win32 {
+mod win32 {
     use tauri::WebviewWindow;
     use windows::Win32::Foundation::{HWND, RECT};
     use windows::Win32::UI::WindowsAndMessaging::{
@@ -151,14 +151,12 @@ pub(crate) mod win32 {
         window.hwnd().ok().map(|h| HWND(h.0))
     }
 
-    /// No taskbar button and no Alt+Tab entry. Unless `activatable`, clicks
-    /// never activate the window either.
-    pub fn make_tool_window(window: &WebviewWindow, activatable: bool) {
+    /// No taskbar button, never activated by clicks.
+    pub fn make_tool_window(window: &WebviewWindow) {
         let Some(hwnd) = hwnd(window) else { return };
         unsafe {
             let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-            let no_activate = if activatable { 0 } else { WS_EX_NOACTIVATE.0 };
-            let extra = (no_activate | WS_EX_TOOLWINDOW.0) as isize;
+            let extra = (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0) as isize;
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | extra);
         }
     }

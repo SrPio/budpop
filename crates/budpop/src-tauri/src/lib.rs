@@ -1,6 +1,5 @@
 mod commands;
 mod engine;
-mod flyout;
 mod popup;
 mod settings;
 mod tray;
@@ -20,8 +19,6 @@ const ARG_MINIMIZED: &str = "--minimized";
 const ARG_CAPTURE: &str = "--capture";
 /// `--preview`, `--preview=compact` or `--preview=large`: show a sample popup.
 const ARG_PREVIEW: &str = "--preview";
-/// `--flyout`: open the battery flyout, as a click on the tray icon does.
-const ARG_FLYOUT: &str = "--flyout";
 const STARTUP_CAPTURE_SECS: u64 = 60;
 
 pub struct AppState {
@@ -30,7 +27,6 @@ pub struct AppState {
     captures_dir: PathBuf,
     engine: Mutex<Option<Engine>>,
     pending_popup: Mutex<Option<PopupPayload>>,
-    flyout: flyout::FlyoutState,
 }
 
 impl AppState {
@@ -85,14 +81,10 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            // A second launch previews the popup, opens the flyout or brings up
-            // the dashboard.
-            if let Some(mode) = preview_arg(&args) {
-                show_preview(app, mode);
-            } else if args.iter().any(|a| a == ARG_FLYOUT) {
-                flyout::open(app);
-            } else {
-                show_dashboard(app);
+            // A second launch either previews the popup or brings up the dashboard.
+            match preview_arg(&args) {
+                Some(mode) => show_preview(app, mode),
+                None => show_dashboard(app),
             }
         }))
         .plugin(tauri_plugin_autostart::init(
@@ -109,8 +101,6 @@ pub fn run() {
             commands::hide_popup,
             commands::take_pending_popup,
             commands::open_dashboard,
-            commands::show_flyout,
-            commands::hide_flyout,
             commands::start_capture,
             commands::capture_note,
             commands::open_captures_folder,
@@ -127,14 +117,10 @@ pub fn run() {
                 captures_dir: data_dir.join("captures"),
                 engine: Mutex::new(None),
                 pending_popup: Mutex::new(None),
-                flyout: flyout::FlyoutState::default(),
             });
 
             if let Some(window) = app.get_webview_window(popup::LABEL) {
                 popup::prepare(&window);
-            }
-            if let Some(window) = app.get_webview_window(flyout::LABEL) {
-                flyout::prepare(&window);
             }
             tray::create(app.handle())?;
 
@@ -156,12 +142,6 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // The flyout closes as soon as the user clicks anywhere else.
-            if window.label() == flyout::LABEL {
-                if let WindowEvent::Focused(false) = event {
-                    flyout::hide(window.app_handle());
-                }
-            }
             // Closing the dashboard keeps BudPop running in the tray.
             if window.label() == DASHBOARD_LABEL {
                 if let WindowEvent::CloseRequested { api, .. } = event {

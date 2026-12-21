@@ -21,7 +21,6 @@ export default defineConfig({
       input: {
         main: page("./index.html"),
         popup: page("./popup.html"),
-        flyout: page("./flyout.html"),
       },
     },
   },
