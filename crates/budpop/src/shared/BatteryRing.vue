@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import { t } from "./i18n";
 import { levelTone } from "./types";
 
 const props = withDefaults(
@@ -34,7 +35,7 @@ const tone = computed(() => (props.charging ? "ok" : levelTone(props.level)));
       />
     </svg>
     <div class="center" :style="{ height: `${size}px` }">
-      <svg v-if="charging" class="bolt" viewBox="0 0 10 16" aria-label="Charging">
+      <svg v-if="charging" class="bolt" viewBox="0 0 10 16" :aria-label="t.battery.charging">
         <path d="M6 0 0 9h4l-1 7 7-10H6l1-6z" />
       </svg>
       <span class="pct">{{ level }}<small>%</small></span>

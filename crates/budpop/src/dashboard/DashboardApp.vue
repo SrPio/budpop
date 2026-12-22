@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { api, EVENTS } from "../shared/api";
+import { t } from "../shared/i18n";
 import type { EngineStatus, HeadsetState, PopupMode, Settings, ShapeFamily } from "../shared/types";
 import HeadsetCard from "./HeadsetCard.vue";
 import CapturePanel from "./CapturePanel.vue";
@@ -19,9 +20,9 @@ let saveTimer: number | undefined;
 let loaded = false;
 
 const statusText = computed(() => {
-  if (!status.value) return "Starting…";
+  if (!status.value) return t.status.starting;
   if (status.value.error) return status.value.error;
-  return status.value.scanning ? "Listening for earbuds" : "Bluetooth is off";
+  return status.value.scanning ? t.status.listening : t.status.bluetoothOff;
 });
 const statusOk = computed(() => !!status.value?.scanning && !status.value?.error);
 
@@ -97,7 +98,7 @@ onBeforeUnmount(() => {
 
     <main>
       <section>
-        <h2>Your earbuds</h2>
+        <h2>{{ t.dashboard.yourEarbuds }}</h2>
         <div v-if="headsets.length" class="list">
           <HeadsetCard
             v-for="h in headsets"
@@ -108,38 +109,36 @@ onBeforeUnmount(() => {
           />
         </div>
         <div v-else class="panel empty">
-          <p>Connect your earbuds to this PC and they will show up here.</p>
-          <p class="hint">
-            Earbuds must be paired in Windows Settings › Bluetooth &amp; devices first.
-          </p>
+          <p>{{ t.dashboard.empty }}</p>
+          <p class="hint">{{ t.dashboard.emptyHint }}</p>
         </div>
       </section>
 
       <section v-if="settings" class="panel">
-        <h2>Popup</h2>
+        <h2>{{ t.dashboard.popup }}</h2>
 
         <div class="row">
           <div>
-            <div class="label">Style</div>
-            <div class="hint">Compact fits like a Windows notification. Large adds the animated 3D model.</div>
+            <div class="label">{{ t.dashboard.style }}</div>
+            <div class="hint">{{ t.dashboard.styleHint }}</div>
           </div>
           <div class="segmented" role="radiogroup">
-            <button :class="{ on: settings.popupMode === 'compact' }" @click="setMode('compact')">Compact</button>
-            <button :class="{ on: settings.popupMode === 'large' }" @click="setMode('large')">Large</button>
+            <button :class="{ on: settings.popupMode === 'compact' }" @click="setMode('compact')">{{ t.dashboard.compact }}</button>
+            <button :class="{ on: settings.popupMode === 'large' }" @click="setMode('large')">{{ t.dashboard.large }}</button>
           </div>
         </div>
 
         <div class="row">
-          <div class="label">Preview</div>
+          <div class="label">{{ t.dashboard.preview }}</div>
           <div class="buttons">
-            <button class="btn" @click="preview('stem')">Stem earbuds</button>
-            <button class="btn" @click="preview('bean')">Stemless earbuds</button>
-            <button class="btn" @click="preview('headphones')">Headphones</button>
+            <button class="btn" @click="preview('stem')">{{ t.dashboard.stem }}</button>
+            <button class="btn" @click="preview('bean')">{{ t.dashboard.bean }}</button>
+            <button class="btn" @click="preview('headphones')">{{ t.dashboard.headphones }}</button>
           </div>
         </div>
 
         <div class="row">
-          <label class="label" for="duration">Hide after</label>
+          <label class="label" for="duration">{{ t.dashboard.hideAfter }}</label>
           <div class="slider">
             <input id="duration" v-model.number="settings.popupDurationSecs" type="range" min="2" max="30" />
             <span>{{ settings.popupDurationSecs }} s</span>
@@ -147,7 +146,7 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="row">
-          <div class="label">Model color</div>
+          <div class="label">{{ t.dashboard.modelColor }}</div>
           <div class="colors">
             <button
               v-for="c in COLORS"
@@ -158,25 +157,25 @@ onBeforeUnmount(() => {
               :title="c"
               @click="settings.modelColor = c"
             />
-            <input v-model="settings.modelColor" type="color" title="Custom color" />
+            <input v-model="settings.modelColor" type="color" :title="t.dashboard.customColor" />
           </div>
         </div>
 
         <label class="row toggle">
-          <span class="label">Show when earbuds connect</span>
+          <span class="label">{{ t.dashboard.showOnConnect }}</span>
           <input v-model="settings.showOnConnect" type="checkbox" />
         </label>
 
         <label class="row toggle">
           <span>
-            <span class="label">Low battery alert</span>
-            <span class="hint">Shows the popup once when a bud drops to {{ settings.lowBatteryThreshold }}%.</span>
+            <span class="label">{{ t.dashboard.lowBatteryAlert }}</span>
+            <span class="hint">{{ t.dashboard.lowBatteryHint(settings.lowBatteryThreshold) }}</span>
           </span>
           <input v-model="settings.lowBatteryAlert" type="checkbox" />
         </label>
 
         <div v-if="settings.lowBatteryAlert" class="row">
-          <label class="label" for="threshold">Alert level</label>
+          <label class="label" for="threshold">{{ t.dashboard.alertLevel }}</label>
           <div class="slider">
             <input id="threshold" v-model.number="settings.lowBatteryThreshold" type="range" min="5" max="50" step="5" />
             <span>{{ settings.lowBatteryThreshold }}%</span>
@@ -184,7 +183,7 @@ onBeforeUnmount(() => {
         </div>
 
         <label class="row toggle">
-          <span class="label">Start BudPop when I sign in</span>
+          <span class="label">{{ t.dashboard.launchAtLogin }}</span>
           <input v-model="settings.launchAtLogin" type="checkbox" />
         </label>
 
@@ -193,10 +192,7 @@ onBeforeUnmount(() => {
 
       <CapturePanel :capture="status?.capture ?? null" :last-capture="lastCapture" />
 
-      <footer class="hint">
-        BudPop is not affiliated with Apple, Xiaomi or any other headset maker. Product names are
-        trademarks of their respective owners.
-      </footer>
+      <footer class="hint">{{ t.dashboard.disclaimer }}</footer>
     </main>
   </div>
 </template>

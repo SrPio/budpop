@@ -24,6 +24,7 @@ A small Windows app that pops up a notification with the battery of your wireles
 - **Large popup**: same corner, with an animated 3D model (the case opens, the buds lift out, the model turns slowly) and battery rings.
 - **Tray menu**: right-click the tray icon to see the battery of every connected headset; click one to show its popup again.
 - **Dashboard** (left-click the tray icon): live battery of connected earbuds, popup settings, low battery alert, launch at sign-in.
+- **English and Spanish**: follows the Windows display language; English is used for any other language.
 - Runs in the system tray, never steals keyboard focus, and closes itself after a few seconds.
 
 </td>

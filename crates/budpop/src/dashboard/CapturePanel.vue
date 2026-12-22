@@ -1,18 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { api } from "../shared/api";
+import { CAPTURE_NOTES, t } from "../shared/i18n";
 import type { CaptureStatus } from "../shared/types";
 
 const props = defineProps<{ capture: CaptureStatus | null; lastCapture: string | null }>();
 
 const CAPTURE_SECONDS = 90;
-const STEPS = [
-  "Put both earbuds in the case and close the lid. Wait 10 seconds.",
-  "Open the lid and leave it open.",
-  "Take one earbud out of the case.",
-  "Take the other earbud out and let them connect to this PC.",
-  "Write down the battery levels your phone (or the earbuds app) shows.",
-];
+const steps = t.capture.steps;
 
 const step = ref(0);
 const error = ref<string | null>(null);
@@ -23,47 +18,43 @@ async function start() {
   step.value = 0;
   try {
     await api.startCapture(CAPTURE_SECONDS);
-    await api.captureNote(`step 1: ${STEPS[0]}`);
+    await api.captureNote(`step 1: ${CAPTURE_NOTES[0]}`);
   } catch (e) {
     error.value = String(e);
   }
 }
 
 async function next() {
-  if (step.value >= STEPS.length - 1) return;
+  if (step.value >= steps.length - 1) return;
   step.value += 1;
-  await api.captureNote(`step ${step.value + 1}: ${STEPS[step.value]}`);
+  await api.captureNote(`step ${step.value + 1}: ${CAPTURE_NOTES[step.value]}`);
 }
 </script>
 
 <template>
   <section class="panel">
-    <h2>Teach BudPop a new headset</h2>
-    <p class="hint">
-      Some earbuds (for example Redmi Buds) do not document how they broadcast their battery. Record
-      what your earbuds send while you follow the steps, then share the file so support can be added.
-      Bluetooth addresses are anonymised in the file.
-    </p>
+    <h2>{{ t.capture.title }}</h2>
+    <p class="hint">{{ t.capture.hint }}</p>
 
     <ol class="steps">
-      <li v-for="(text, i) in STEPS" :key="i" :class="{ current: running && i === step, done: running && i < step }">
+      <li v-for="(text, i) in steps" :key="i" :class="{ current: running && i === step, done: running && i < step }">
         {{ text }}
       </li>
     </ol>
 
     <div class="actions">
       <template v-if="running && capture">
-        <button class="btn accent" :disabled="step >= STEPS.length - 1" @click="next">Next step</button>
+        <button class="btn accent" :disabled="step >= steps.length - 1" @click="next">{{ t.capture.next }}</button>
         <span class="progress">
-          Recording · {{ capture.remainingSecs }} s left · {{ capture.records }} packets
+          {{ t.capture.progress(capture.remainingSecs, capture.records) }}
         </span>
       </template>
       <template v-else>
-        <button class="btn accent" @click="start">Start recording</button>
-        <button class="btn" @click="api.openCapturesFolder()">Open captures folder</button>
+        <button class="btn accent" @click="start">{{ t.capture.start }}</button>
+        <button class="btn" @click="api.openCapturesFolder()">{{ t.capture.openFolder }}</button>
       </template>
     </div>
-    <p v-if="!running && lastCapture" class="saved">Saved to {{ lastCapture }}</p>
+    <p v-if="!running && lastCapture" class="saved">{{ t.capture.saved(lastCapture) }}</p>
     <p v-if="error" class="error">{{ error }}</p>
   </section>
 </template>

@@ -1,5 +1,6 @@
 mod commands;
 mod engine;
+mod i18n;
 mod popup;
 mod settings;
 mod tray;
@@ -92,6 +93,7 @@ pub fn run() {
             Some(vec![ARG_MINIMIZED]),
         ))
         .invoke_handler(tauri::generate_handler![
+            commands::get_language,
             commands::get_settings,
             commands::save_settings,
             commands::get_headsets,

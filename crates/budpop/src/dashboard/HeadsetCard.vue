@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watchEffect } from "vue";
-import { batteryItems, SOURCE_LABELS, type HeadsetState } from "../shared/types";
+import { modelName, t } from "../shared/i18n";
+import { batteryItems, type HeadsetState } from "../shared/types";
 import { renderSnapshot } from "../shared/scene";
 import BatteryRing from "../shared/BatteryRing.vue";
 
@@ -20,8 +21,9 @@ watchEffect(async () => {
 const inEar = computed(() => {
   const { leftInEar, rightInEar } = props.headset;
   if (leftInEar === null && rightInEar === null) return null;
-  const parts = [leftInEar && "left", rightInEar && "right"].filter(Boolean);
-  return parts.length ? `In ear: ${parts.join(" and ")}` : "Not in ear";
+  if (leftInEar && rightInEar) return t.headset.inEarBoth;
+  if (leftInEar) return t.headset.inEarLeft;
+  return rightInEar ? t.headset.inEarRight : t.headset.notInEar;
 });
 </script>
 
@@ -31,12 +33,12 @@ const inEar = computed(() => {
     <div class="body">
       <div class="head">
         <div>
-          <h3>{{ headset.model }}</h3>
+          <h3>{{ modelName(headset.model) }}</h3>
           <p class="meta">
             {{ headset.name }}<template v-if="inEar"> · {{ inEar }}</template>
           </p>
         </div>
-        <button class="btn" @click="$emit('preview', headset.id)">Show popup</button>
+        <button class="btn" @click="$emit('preview', headset.id)">{{ t.headset.showPopup }}</button>
       </div>
       <div v-if="items.length" class="rings">
         <BatteryRing
@@ -48,8 +50,8 @@ const inEar = computed(() => {
           :size="62"
         />
       </div>
-      <p v-else class="empty">Waiting for battery data…</p>
-      <p class="source">{{ SOURCE_LABELS[headset.source] }}</p>
+      <p v-else class="empty">{{ t.headset.waiting }}</p>
+      <p class="source">{{ t.sources[headset.source] }}</p>
     </div>
   </article>
 </template>

@@ -3,9 +3,16 @@ use tauri::{AppHandle, State};
 use tauri_plugin_autostart::ManagerExt;
 
 use crate::engine::EngineStatus;
+use crate::i18n::{tr, Language};
 use crate::popup::{self, PopupPayload, PopupReason};
 use crate::settings::{PopupMode, Settings};
 use crate::{show_dashboard, AppState};
+
+/// Language the interface must be shown in.
+#[tauri::command]
+pub fn get_language() -> Language {
+    Language::current()
+}
 
 #[tauri::command]
 pub fn get_settings(state: State<AppState>) -> Settings {
@@ -28,12 +35,23 @@ pub fn save_settings(
         } else {
             autolaunch.disable()
         };
-        result.map_err(|e| format!("Cannot change launch at login: {e}"))?;
+        result.map_err(|e| {
+            format!(
+                "{}: {e}",
+                tr(
+                    "Cannot change launch at login",
+                    "No se puede cambiar el inicio automático"
+                )
+            )
+        })?;
     }
 
-    settings
-        .save(&state.settings_path)
-        .map_err(|e| format!("Cannot save settings: {e}"))?;
+    settings.save(&state.settings_path).map_err(|e| {
+        format!(
+            "{}: {e}",
+            tr("Cannot save settings", "No se pueden guardar los ajustes")
+        )
+    })?;
     *state.settings.write().unwrap() = settings.clone();
     Ok(settings)
 }
@@ -93,7 +111,9 @@ pub fn open_dashboard(app: AppHandle) {
 
 #[tauri::command]
 pub fn start_capture(state: State<AppState>, seconds: u64) -> Result<String, String> {
-    let engine = state.engine().ok_or("Engine not running")?;
+    let engine = state
+        .engine()
+        .ok_or_else(|| tr("Engine not running", "El motor no está en ejecución"))?;
     engine
         .start_capture(seconds)
         .map(|path| path.display().to_string())

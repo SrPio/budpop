@@ -1,5 +1,6 @@
 import { createApp } from "vue";
 import "../shared/base.css";
+import { initLanguage } from "../shared/i18n";
 import DashboardApp from "./DashboardApp.vue";
 
-createApp(DashboardApp).mount("#app");
+initLanguage().then(() => createApp(DashboardApp).mount("#app"));

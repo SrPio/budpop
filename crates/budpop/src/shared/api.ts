@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type {
   EngineStatus,
   HeadsetState,
+  Language,
   PopupMode,
   PopupPayload,
   Settings,
@@ -9,6 +10,7 @@ import type {
 } from "./types";
 
 export const api = {
+  getLanguage: () => invoke<Language>("get_language"),
   getSettings: () => invoke<Settings>("get_settings"),
   saveSettings: (settings: Settings) => invoke<Settings>("save_settings", { settings }),
   getHeadsets: () => invoke<HeadsetState[]>("get_headsets"),

@@ -1,3 +1,6 @@
+import { t } from "./i18n";
+
+export type Language = "en" | "es";
 export type Brand = "apple" | "beats" | "xiaomi" | "other";
 export type ShapeFamily = "stem" | "bean" | "headphones";
 export type BatterySource = "none" | "apple" | "fast_pair" | "xiaomi" | "windows";
@@ -69,15 +72,15 @@ export interface BatteryItem {
 /** Known battery values of a headset, in display order. */
 export function batteryItems(h: HeadsetState): BatteryItem[] {
   if (h.single !== null) {
-    return [{ key: "single", label: "Battery", short: "", level: h.single, charging: false }];
+    return [{ key: "single", label: t.battery.single, short: "", level: h.single, charging: false }];
   }
   const items: BatteryItem[] = [];
   const push = (key: BatteryItem["key"], label: string, short: string, b: Battery) => {
     if (b.level !== null) items.push({ key, label, short, level: b.level, charging: b.charging });
   };
-  push("left", "Left", "L", h.left);
-  push("right", "Right", "R", h.right);
-  push("case", "Case", "Case", h.case);
+  push("left", t.battery.left, t.battery.leftShort, h.left);
+  push("right", t.battery.right, t.battery.rightShort, h.right);
+  push("case", t.battery.case, t.battery.case, h.case);
   return items;
 }
 
@@ -86,11 +89,3 @@ export function levelTone(level: number): "low" | "mid" | "ok" {
   if (level <= 40) return "mid";
   return "ok";
 }
-
-export const SOURCE_LABELS: Record<BatterySource, string> = {
-  none: "Waiting for battery data",
-  apple: "Apple proximity broadcast",
-  fast_pair: "Google Fast Pair broadcast",
-  xiaomi: "Xiaomi broadcast",
-  windows: "Reported by Windows",
-};

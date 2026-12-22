@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { api, EVENTS } from "../shared/api";
+import { modelName, t } from "../shared/i18n";
 import { batteryItems, type HeadsetState, type PopupPayload } from "../shared/types";
 import { renderSnapshot } from "../shared/scene";
 import BatteryChip from "../shared/BatteryChip.vue";
@@ -24,9 +25,9 @@ const thumbnail = ref("");
 
 const subtitle = computed(() => {
   if (!payload.value) return "";
-  if (payload.value.reason === "low_battery") return "Low battery";
-  if (items.value.length === 0) return "Connected · reading battery…";
-  return payload.value.reason === "preview" ? "Preview" : "Connected";
+  if (payload.value.reason === "low_battery") return t.popup.lowBattery;
+  if (items.value.length === 0) return t.popup.reading;
+  return payload.value.reason === "preview" ? t.popup.preview : t.popup.connected;
 });
 
 function scheduleHide() {
@@ -102,7 +103,7 @@ onBeforeUnmount(() => {
     @mouseleave="onLeave"
     @click="api.openDashboard()"
   >
-    <button class="close" title="Dismiss" @click.stop="dismiss">
+    <button class="close" :title="t.popup.dismiss" @click.stop="dismiss">
       <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1l8 8M9 1L1 9" /></svg>
     </button>
 
@@ -110,7 +111,7 @@ onBeforeUnmount(() => {
       <img class="thumb" :src="thumbnail" alt="" draggable="false" />
       <div class="info">
         <div class="app">BudPop</div>
-        <div class="title">{{ headset.model }}</div>
+        <div class="title">{{ modelName(headset.model) }}</div>
         <div v-if="items.length" class="chips">
           <BatteryChip
             v-for="item in items"
@@ -127,7 +128,7 @@ onBeforeUnmount(() => {
     <template v-else>
       <header>
         <div class="app">BudPop</div>
-        <div class="title">{{ headset.model }}</div>
+        <div class="title">{{ modelName(headset.model) }}</div>
         <div class="subtitle">{{ subtitle }}</div>
       </header>
       <div class="stage">

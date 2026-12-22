@@ -5,6 +5,7 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Wry};
 
+use crate::i18n::{tr, Language};
 use crate::popup::{self, PopupPayload, PopupReason};
 use crate::{show_dashboard, AppState};
 
@@ -87,17 +88,21 @@ fn battery_lines(app: &AppHandle) -> Vec<(String, String)> {
     headsets
         .iter()
         .filter(|h| h.connected)
-        .map(|h| (h.id.clone(), menu_text(h)))
+        .map(|h| (h.id.clone(), menu_text(h, Language::current())))
         .collect()
 }
 
 /// "Model<TAB>L 80% · R 70% · Case 50% ⚡": Windows draws the part after the
 /// tab right aligned, in the column used for shortcuts.
-fn menu_text(headset: &HeadsetState) -> String {
-    format!("{}\t{}", headset.model, battery_summary(headset))
+fn menu_text(headset: &HeadsetState, language: Language) -> String {
+    format!(
+        "{}\t{}",
+        language.model_name(&headset.model),
+        battery_summary(headset, language)
+    )
 }
 
-fn battery_summary(headset: &HeadsetState) -> String {
+fn battery_summary(headset: &HeadsetState, language: Language) -> String {
     if let Some(level) = headset.single {
         return format!("{level}%");
     }
@@ -108,15 +113,17 @@ fn battery_summary(headset: &HeadsetState) -> String {
         })
     };
     let parts: Vec<String> = [
-        part("L", &headset.left),
-        part("R", &headset.right),
-        part("Case", &headset.case),
+        part(language.tr("L", "I"), &headset.left),
+        part(language.tr("R", "D"), &headset.right),
+        part(language.tr("Case", "Estuche"), &headset.case),
     ]
     .into_iter()
     .flatten()
     .collect();
     if parts.is_empty() {
-        "Reading battery…".to_string()
+        language
+            .tr("Reading battery…", "Leyendo batería…")
+            .to_string()
     } else {
         parts.join(" · ")
     }
@@ -127,7 +134,7 @@ fn build_menu(app: &AppHandle, lines: &[(String, String)]) -> tauri::Result<Menu
     if lines.is_empty() {
         menu.append(&MenuItem::new(
             app,
-            "No earbuds connected",
+            tr("No earbuds connected", "Sin audífonos conectados"),
             false,
             None::<&str>,
         )?)?;
@@ -141,14 +148,14 @@ fn build_menu(app: &AppHandle, lines: &[(String, String)]) -> tauri::Result<Menu
     menu.append(&MenuItem::with_id(
         app,
         MENU_OPEN,
-        "Open BudPop",
+        tr("Open BudPop", "Abrir BudPop"),
         true,
         None::<&str>,
     )?)?;
     menu.append(&MenuItem::with_id(
         app,
         MENU_TEST,
-        "Show test popup",
+        tr("Show test popup", "Mostrar aviso de prueba"),
         true,
         None::<&str>,
     )?)?;
@@ -156,7 +163,7 @@ fn build_menu(app: &AppHandle, lines: &[(String, String)]) -> tauri::Result<Menu
     menu.append(&MenuItem::with_id(
         app,
         MENU_QUIT,
-        "Quit",
+        tr("Quit", "Salir"),
         true,
         None::<&str>,
     )?)?;
@@ -210,8 +217,12 @@ mod tests {
             None,
         );
         assert_eq!(
-            menu_text(&h),
+            menu_text(&h, Language::English),
             "REDMI Buds 8 Lite\tL 100% ⚡ · R 90% · Case 50% ⚡"
+        );
+        assert_eq!(
+            menu_text(&h, Language::Spanish),
+            "REDMI Buds 8 Lite\tI 100% ⚡ · D 90% · Estuche 50% ⚡"
         );
     }
 
@@ -219,14 +230,17 @@ mod tests {
     fn single_and_missing_levels() {
         let unknown = Battery::UNKNOWN;
         assert_eq!(
-            battery_summary(&headset(unknown, unknown, unknown, Some(60))),
+            battery_summary(
+                &headset(unknown, unknown, unknown, Some(60)),
+                Language::English
+            ),
             "60%"
         );
         assert_eq!(
-            battery_summary(&headset(unknown, unknown, unknown, None)),
+            battery_summary(&headset(unknown, unknown, unknown, None), Language::English),
             "Reading battery…"
         );
         let left_only = headset(Battery::new(Some(40), false), unknown, unknown, None);
-        assert_eq!(battery_summary(&left_only), "L 40%");
+        assert_eq!(battery_summary(&left_only, Language::English), "L 40%");
     }
 }

@@ -13,6 +13,7 @@ use budpop_bt::{now_ms, BatterySource, HeadsetState, RawAdvertisement, Tracker};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::i18n::tr;
 use crate::popup::{self, PopupPayload, PopupReason};
 use crate::AppState;
 
@@ -200,7 +201,11 @@ impl Worker {
             Ok(w) => Some(w),
             Err(e) => {
                 self.set_error(format!(
-                    "Bluetooth scanning is unavailable: {}",
+                    "{}: {}",
+                    tr(
+                        "Bluetooth scanning is unavailable",
+                        "La búsqueda por Bluetooth no está disponible"
+                    ),
                     e.message()
                 ));
                 None
@@ -212,7 +217,14 @@ impl Worker {
         let devices = match DeviceWatcher::start(dev_tx) {
             Ok(w) => Some(w),
             Err(e) => {
-                self.set_error(format!("Cannot watch paired devices: {}", e.message()));
+                self.set_error(format!(
+                    "{}: {}",
+                    tr(
+                        "Cannot watch paired devices",
+                        "No se pueden vigilar los dispositivos emparejados"
+                    ),
+                    e.message()
+                ));
                 None
             }
         };
@@ -420,7 +432,9 @@ impl Worker {
                         serde_json::json!({ "path": path, "records": count }),
                     );
                 }
-                Err(e) => self.set_error(format!("Capture failed: {e}")),
+                Err(e) => {
+                    self.set_error(format!("{}: {e}", tr("Capture failed", "La captura falló")))
+                }
             }
             self.update_status(|s| s.capture = None);
         } else if capture.last_report.elapsed() >= Duration::from_secs(1) {
