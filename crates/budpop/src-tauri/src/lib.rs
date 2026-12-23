@@ -1,3 +1,4 @@
+mod autostart;
 mod commands;
 mod engine;
 mod i18n;
@@ -124,6 +125,7 @@ pub fn run() {
             if let Some(window) = app.get_webview_window(popup::LABEL) {
                 popup::prepare(&window);
             }
+            autostart::restore(app.handle(), &app.state::<AppState>().settings());
             tray::create(app.handle())?;
 
             let state = app.state::<AppState>();
