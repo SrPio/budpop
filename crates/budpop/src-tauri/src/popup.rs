@@ -116,10 +116,11 @@ pub fn sample_headset(family: ShapeFamily) -> HeadsetState {
         ShapeFamily::Stem => (Brand::Apple, "AirPods Pro 2"),
         ShapeFamily::Bean => (Brand::Xiaomi, "Redmi Buds 8 Lite"),
         ShapeFamily::Headphones => (Brand::Apple, "AirPods Max"),
-        ShapeFamily::Gamepad => (Brand::GameSir, "GameSir Nova Lite 2"),
+        ShapeFamily::Gamepad => (Brand::Xbox, "Xbox Wireless Controller"),
+        ShapeFamily::PlayStation => (Brand::PlayStation, "DualSense"),
     };
     let has_case = matches!(family, ShapeFamily::Stem | ShapeFamily::Bean);
-    let is_gamepad = family == ShapeFamily::Gamepad;
+    let is_gamepad = matches!(family, ShapeFamily::Gamepad | ShapeFamily::PlayStation);
     let bud = |level| {
         if is_gamepad {
             Battery::UNKNOWN
@@ -142,11 +143,12 @@ pub fn sample_headset(family: ShapeFamily) -> HeadsetState {
         },
         single: is_gamepad.then_some(80),
         single_charging: false,
+        single_approximate: false,
         left_in_ear: (!is_gamepad).then_some(false),
         right_in_ear: (!is_gamepad).then_some(false),
         lid_open: Some(has_case),
         source: if is_gamepad {
-            BatterySource::GameSir
+            BatterySource::Controller
         } else {
             BatterySource::Apple
         },

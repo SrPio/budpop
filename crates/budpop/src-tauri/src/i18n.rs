@@ -41,6 +41,16 @@ impl Language {
         }
     }
 
+    /// Name of a coarse battery step reported as a percentage.
+    pub fn battery_step(self, level: u8) -> &'static str {
+        match level {
+            0..=10 => self.tr("Empty", "Vacía"),
+            11..=40 => self.tr("Low", "Baja"),
+            41..=70 => self.tr("Medium", "Media"),
+            _ => self.tr("Full", "Llena"),
+        }
+    }
+
     /// Model name with its generation suffix translated.
     pub fn model_name(self, model: &str) -> String {
         match self {

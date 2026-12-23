@@ -266,8 +266,9 @@ function gamepadShape() {
   return shape;
 }
 
-/** Controller with offset sticks, front facing +Z. */
-function gamepadModel(p: Palette): HeadsetModel {
+/** Controller, front facing +Z: offset sticks, or both at the bottom. */
+function gamepadModel(p: Palette, layout: "offset" | "symmetric"): HeadsetModel {
+  const symmetric = layout === "symmetric";
   const root = new THREE.Group();
   const add = (geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number) => {
     const part = mesh(geometry, material);
@@ -284,7 +285,7 @@ function gamepadModel(p: Palette): HeadsetModel {
 
   const depth = 0.16;
   const bevel = 0.11;
-  const body = new THREE.ExtrudeGeometry(gamepadShape(), {
+  const body = new THREE.ExtrudeGeometry(symmetric ? playstationShape() : gamepadShape(), {
     depth,
     bevelEnabled: true,
     bevelThickness: bevel,
@@ -296,10 +297,16 @@ function gamepadModel(p: Palette): HeadsetModel {
   add(body, p.shell, 0, 0, -depth / 2);
   const front = depth / 2 + bevel;
 
-  for (const [x, y] of [
-    [-0.6, 0.17],
-    [0.3, -0.08],
-  ]) {
+  const sticks = symmetric
+    ? [
+        [-0.32, -0.12],
+        [0.32, -0.12],
+      ]
+    : [
+        [-0.6, 0.17],
+        [0.3, -0.08],
+      ];
+  for (const [x, y] of sticks) {
     disc(0.17, 0.03, p.inner, x, y, front);
     disc(0.06, 0.14, p.dark, x, y, front + 0.06);
     disc(0.12, 0.05, p.dark, x, y, front + 0.14);
@@ -307,8 +314,9 @@ function gamepadModel(p: Palette): HeadsetModel {
     rim.scale.z = 0.8;
   }
 
-  add(new RoundedBoxGeometry(0.27, 0.09, 0.07, 4, 0.02), p.dark, -0.3, -0.08, front + 0.01);
-  add(new RoundedBoxGeometry(0.09, 0.27, 0.07, 4, 0.02), p.dark, -0.3, -0.08, front + 0.01);
+  const [padX, padY] = symmetric ? [-0.64, 0.17] : [-0.3, -0.08];
+  add(new RoundedBoxGeometry(0.27, 0.09, 0.07, 4, 0.02), p.dark, padX, padY, front + 0.01);
+  add(new RoundedBoxGeometry(0.09, 0.27, 0.07, 4, 0.02), p.dark, padX, padY, front + 0.01);
 
   for (const [x, y] of [
     [0, 0.12],
@@ -316,12 +324,21 @@ function gamepadModel(p: Palette): HeadsetModel {
     [0.12, 0],
     [-0.12, 0],
   ]) {
-    disc(0.052, 0.07, p.dark, 0.6 + x, 0.17 + y, front + 0.01);
+    disc(0.052, 0.07, p.dark, (symmetric ? 0.64 : 0.6) + x, 0.17 + y, front + 0.01);
   }
 
-  disc(0.065, 0.03, p.metal, 0, 0.27, front);
-  disc(0.028, 0.03, p.dark, -0.15, 0.17, front);
-  disc(0.028, 0.03, p.dark, 0.15, 0.17, front);
+  if (symmetric) {
+    // Touch pad with a light strip on each side.
+    add(new RoundedBoxGeometry(0.62, 0.34, 0.04, 4, 0.02), p.inner, 0, 0.24, front);
+    for (const side of [1, -1]) {
+      add(new RoundedBoxGeometry(0.018, 0.3, 0.03, 3, 0.008), p.led, 0.335 * side, 0.24, front);
+    }
+    disc(0.04, 0.03, p.dark, 0, -0.12, front);
+  } else {
+    disc(0.065, 0.03, p.metal, 0, 0.27, front);
+    disc(0.028, 0.03, p.dark, -0.15, 0.17, front);
+    disc(0.028, 0.03, p.dark, 0.15, 0.17, front);
+  }
 
   for (const side of [1, -1]) {
     const bumper = add(new RoundedBoxGeometry(0.42, 0.1, 0.16, 5, 0.045), p.dark, 0.6 * side, 0.45, 0.02);
@@ -331,6 +348,24 @@ function gamepadModel(p: Palette): HeadsetModel {
   }
 
   return { root, setOpen: () => {}, dispose: () => disposeTree(root) };
+}
+
+/** Outline of a PlayStation style controller: wide top, long slim grips. */
+function playstationShape() {
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0.44);
+  shape.lineTo(0.4, 0.44);
+  shape.bezierCurveTo(0.6, 0.5, 0.82, 0.48, 0.92, 0.26);
+  shape.bezierCurveTo(1.04, -0.02, 1.12, -0.5, 1.02, -0.72);
+  shape.bezierCurveTo(0.92, -0.88, 0.76, -0.78, 0.68, -0.58);
+  shape.bezierCurveTo(0.62, -0.42, 0.56, -0.34, 0.42, -0.34);
+  shape.lineTo(-0.42, -0.34);
+  shape.bezierCurveTo(-0.56, -0.34, -0.62, -0.42, -0.68, -0.58);
+  shape.bezierCurveTo(-0.76, -0.78, -0.92, -0.88, -1.02, -0.72);
+  shape.bezierCurveTo(-1.12, -0.5, -1.04, -0.02, -0.92, 0.26);
+  shape.bezierCurveTo(-0.82, 0.48, -0.6, 0.5, -0.4, 0.44);
+  shape.closePath();
+  return shape;
 }
 
 /** Centres the model and scales it to a common size, measured fully open. */
@@ -354,7 +389,9 @@ export function buildHeadset(family: ShapeFamily, color: string): HeadsetModel {
     case "headphones":
       return normalize(headphonesModel(palette));
     case "gamepad":
-      return normalize(gamepadModel(palette));
+      return normalize(gamepadModel(palette, "offset"));
+    case "playstation":
+      return normalize(gamepadModel(palette, "symmetric"));
     default:
       return normalize(caseModel(palette, CASES[family]));
   }
@@ -437,16 +474,21 @@ export function headsetFromGltf(source: THREE.Object3D, color: string): HeadsetM
   });
 }
 
+/** First words that name a product rather than a brand. */
+const PRODUCT_LINES = new Set(["dualsense"]);
+
 /**
  * GLB names to try for a model, most specific first: the slug, then the slug
  * with trailing words dropped ("airpods-pro-2-usb-c" … "airpods-pro"), so one
- * file can serve a whole line of models. The bare first word is skipped: a
- * brand name alone says nothing about the shape.
+ * file can serve a whole line of models. The bare first word is skipped, since
+ * a brand name alone says nothing about the shape, unless it is the whole name
+ * or a product line.
  */
 export function modelFileNames(model: string): string[] {
   const words = modelSlug(model).split("-").filter(Boolean);
   const names: string[] = [];
-  for (let n = words.length; n >= 2; n--) names.push(words.slice(0, n).join("-"));
+  const shortest = words.length === 1 || PRODUCT_LINES.has(words[0]) ? 1 : 2;
+  for (let n = words.length; n >= shortest; n--) names.push(words.slice(0, n).join("-"));
   return names;
 }
 
@@ -492,11 +534,18 @@ function createStage(renderer: THREE.WebGLRenderer) {
   rim.position.set(-3, 1, -2);
   scene.add(rim);
 
-  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+  const camera = new THREE.PerspectiveCamera(CAMERA_FOV, 1, 0.1, 50);
   camera.position.set(0, 0.7, 4.8);
   camera.lookAt(0, -0.04, 0);
   return { scene, camera, environment };
 }
+
+const CAMERA_FOV = 30;
+const TAN_HALF_FOV = Math.tan(THREE.MathUtils.degToRad(CAMERA_FOV) / 2);
+/** Height of the camera over the model, per unit of distance. */
+const CAMERA_RISE = 0.12;
+/** Forward tilt of the turning model, radians. */
+const MODEL_TILT = 0.12;
 
 /** Space the model takes while fully open and turning around its Y axis. */
 interface Extent {
@@ -504,6 +553,9 @@ interface Extent {
   radial: number;
   halfHeight: number;
   centerY: number;
+  /** Closest the camera can be before a low point at the front, such as the
+   * grip of a controller, leaves the view. */
+  minDistance: number;
 }
 
 function modelExtent(model: HeadsetModel): Extent {
@@ -512,6 +564,7 @@ function modelExtent(model: HeadsetModel): Extent {
   let radial = 0;
   let minY = Infinity;
   let maxY = -Infinity;
+  let low = -Infinity;
   const v = new THREE.Vector3();
   model.root.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return;
@@ -520,24 +573,35 @@ function modelExtent(model: HeadsetModel): Extent {
     const step = Math.max(1, Math.floor(pos.count / 4000));
     for (let i = 0; i < pos.count; i += step) {
       v.fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld);
-      radial = Math.max(radial, Math.hypot(v.x, v.z));
+      const r = Math.hypot(v.x, v.z);
+      radial = Math.max(radial, r);
+      // Seen from above and tilted, what comes closer also looks lower.
+      low = Math.max(low, -v.y + r * (CAMERA_RISE + MODEL_TILT + TAN_HALF_FOV));
       minY = Math.min(minY, v.y);
       maxY = Math.max(maxY, v.y);
     }
   });
   model.setOpen(0);
-  return { radial, halfHeight: (maxY - minY) / 2, centerY: (minY + maxY) / 2 };
+  const centerY = (minY + maxY) / 2;
+  return {
+    radial,
+    halfHeight: (maxY - minY) / 2,
+    centerY,
+    minDistance: (low + centerY) / TAN_HALF_FOV,
+  };
 }
 
 /** Moves the camera so the turning model fills the view at this aspect. */
 function fitCamera(camera: THREE.PerspectiveCamera, extent: Extent, aspect: number, margin = 1.08) {
   camera.aspect = aspect;
-  const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
-  const tanH = tanV * aspect;
+  const tanH = TAN_HALF_FOV * aspect;
   // Distance to the turning axis; the nearest point of the model is `radial`
   // closer, so frame from there.
-  const distance = extent.radial + margin * Math.max(extent.halfHeight / tanV, extent.radial / tanH);
-  camera.position.set(0, extent.centerY + distance * 0.12, distance);
+  const distance = Math.max(
+    extent.radial + margin * Math.max(extent.halfHeight / TAN_HALF_FOV, extent.radial / tanH),
+    extent.minDistance,
+  );
+  camera.position.set(0, extent.centerY + distance * CAMERA_RISE, distance);
   camera.lookAt(0, extent.centerY, 0);
   camera.updateProjectionMatrix();
 }
@@ -592,7 +656,7 @@ export class HeadsetScene {
     this.environment = stage.environment;
     this.model = model;
     this.extent = modelExtent(model);
-    this.model.root.rotation.x = 0.12;
+    this.model.root.rotation.x = MODEL_TILT;
     this.scene.add(this.model.root);
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(canvas);
@@ -659,7 +723,7 @@ function snapshot(model: HeadsetModel, size: number): string {
   const { scene, camera, environment } = createStage(renderer);
   fitCamera(camera, modelExtent(model), 1);
   model.setOpen(1);
-  model.root.rotation.set(0.12, -0.55, 0);
+  model.root.rotation.set(MODEL_TILT, -0.55, 0);
   scene.add(model.root);
   renderer.render(scene, camera);
   const url = canvas.toDataURL("image/png");

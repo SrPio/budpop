@@ -3,6 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -78,15 +79,21 @@ pub struct Engine {
     tx: Sender<Message>,
     headsets: Arc<Mutex<Vec<HeadsetState>>>,
     status: Arc<Mutex<EngineStatus>>,
+    /// Shared with the controller watcher.
+    playstation_full_reports: Arc<AtomicBool>,
 }
 
 impl Engine {
     pub fn start(app: AppHandle, captures_dir: PathBuf) -> Engine {
         let (tx, rx) = mpsc::channel();
+        let settings = app.state::<AppState>().settings();
         let engine = Engine {
             tx: tx.clone(),
             headsets: Arc::default(),
             status: Arc::default(),
+            playstation_full_reports: Arc::new(AtomicBool::new(
+                settings.playstation_bluetooth_battery,
+            )),
         };
         let worker = Worker {
             app,
@@ -94,6 +101,7 @@ impl Engine {
             tracker: Tracker::new(),
             headsets: engine.headsets.clone(),
             status: engine.status.clone(),
+            playstation_full_reports: engine.playstation_full_reports.clone(),
             containers: HashMap::new(),
             ignored: HashSet::new(),
             low_battery_alerted: HashSet::new(),
@@ -113,6 +121,10 @@ impl Engine {
 
     pub fn status(&self) -> EngineStatus {
         self.status.lock().unwrap().clone()
+    }
+
+    pub fn set_playstation_full_reports(&self, on: bool) {
+        self.playstation_full_reports.store(on, Ordering::Relaxed);
     }
 
     pub fn show_popup(&self, id: String, reason: PopupReason) {
@@ -146,6 +158,8 @@ struct Worker {
     tracker: Tracker,
     headsets: Arc<Mutex<Vec<HeadsetState>>>,
     status: Arc<Mutex<EngineStatus>>,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    playstation_full_reports: Arc<AtomicBool>,
     /// Device id -> PnP container id, used for the Windows battery fallback.
     containers: HashMap<String, String>,
     /// Connected devices that are not headsets (mice, keyboards, ...).
@@ -234,7 +248,7 @@ impl Worker {
 
         let (pad_tx, pad_rx) = mpsc::channel();
         forward(pad_rx, self.tx.clone(), Message::Gamepad);
-        let gamepads = GamepadWatcher::start(pad_tx)
+        let gamepads = GamepadWatcher::start(pad_tx, self.playstation_full_reports.clone())
             .inspect_err(|e| log::error!("cannot watch controllers: {e}"))
             .ok();
 

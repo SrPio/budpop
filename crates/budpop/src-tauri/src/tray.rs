@@ -103,11 +103,21 @@ fn menu_text(headset: &HeadsetState, language: Language) -> String {
 }
 
 fn battery_summary(headset: &HeadsetState, language: Language) -> String {
-    match (headset.single, headset.single_charging) {
-        (Some(level), true) => return format!("{level}% ⚡"),
-        (Some(level), false) => return format!("{level}%"),
-        (None, true) => return format!("{} ⚡", language.tr("Charging", "Cargando")),
-        (None, false) => {}
+    let is_gamepad = matches!(
+        headset.family,
+        ShapeFamily::Gamepad | ShapeFamily::PlayStation
+    );
+    let single = match headset.single {
+        Some(level) if headset.single_approximate => Some(language.battery_step(level).into()),
+        Some(level) => Some(format!("{level}%")),
+        None if headset.single_charging => Some(language.tr("Charging", "Cargando").into()),
+        // Some controllers never tell.
+        None if is_gamepad => Some(language.tr("Connected", "Conectado").into()),
+        None => None,
+    };
+    if let Some(text) = single {
+        let bolt = if headset.single_charging { " ⚡" } else { "" };
+        return format!("{text}{bolt}");
     }
     let part = |label: &str, battery: &Battery| {
         battery.level.map(|level| {
@@ -204,6 +214,7 @@ mod tests {
             case,
             single,
             single_charging: false,
+            single_approximate: false,
             left_in_ear: None,
             right_in_ear: None,
             lid_open: None,
@@ -249,6 +260,12 @@ mod tests {
         assert_eq!(battery_summary(&pad, Language::English), "60% ⚡");
         pad.single = None;
         assert_eq!(battery_summary(&pad, Language::Spanish), "Cargando ⚡");
+        pad.single_charging = false;
+        pad.family = ShapeFamily::PlayStation;
+        assert_eq!(battery_summary(&pad, Language::English), "Connected");
+        pad.single = Some(55);
+        pad.single_approximate = true;
+        assert_eq!(battery_summary(&pad, Language::Spanish), "Media");
         let left_only = headset(Battery::new(Some(40), false), unknown, unknown, None);
         assert_eq!(battery_summary(&left_only, Language::English), "L 40%");
     }

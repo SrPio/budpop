@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import { levelTone } from "./types";
 
-const props = defineProps<{ level: number; charging: boolean; label: string }>();
+const props = defineProps<{ level: number; step?: string; charging: boolean; label: string }>();
 const tone = computed(() => (props.charging ? "ok" : levelTone(props.level)));
 </script>
 
@@ -13,7 +13,7 @@ const tone = computed(() => (props.charging ? "ok" : levelTone(props.level)));
       <span class="fill" :style="{ width: `${Math.min(level, 100)}%` }" />
       <svg v-if="charging" class="bolt" viewBox="0 0 10 16"><path d="M6 0 0 9h4l-1 7 7-10H6l1-6z" /></svg>
     </span>
-    <span class="pct">{{ level }}%</span>
+    <span class="pct">{{ step ?? `${level}%` }}</span>
   </div>
 </template>
 

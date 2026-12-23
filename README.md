@@ -66,8 +66,18 @@ The installers are not code signed yet, so Windows SmartScreen may show "Windows
 | Controller | Connection | Detail |
 |---|---|---|
 | GameSir Nova Lite 2 | 2.4 GHz receiver (`3537:1098`) or USB cable (`3537:100f`) | One level, charging |
+| Xbox One, Series X\|S, Elite Series 2, Adaptive | Bluetooth | Level known to Windows, if any |
+| Xbox and other XInput controllers | Xbox Wireless Adapter or Xbox 360 receiver | Empty, low, medium or full |
+| DualSense, DualSense Edge, DualShock 4 | USB cable, or Sony's adaptor for DualShock 4 | Level in steps of 10%, charging |
+| DualSense, DualSense Edge, DualShock 4 | Bluetooth | The same, after turning on a setting (see below) |
 
-The receiver looks like a wired Xbox 360 controller to Windows, which therefore always sees a full battery. BudPop asks the controller for the real level over its vendor HID channel instead. While charging the controller hides its level, so the last known one is shown.
+Xbox and PlayStation support follows public documentation and the Linux and SDL drivers, but has not been tried on real controllers yet. Reports are welcome.
+
+**PlayStation over Bluetooth**: these controllers leave the battery out of their reports until a program switches them to their full mode. In that mode, games that use DirectInput may stop detecting the buttons until the controller is turned off and on, so BudPop only does it if you turn on **PlayStation battery over Bluetooth** in the dashboard. If a game or Steam has already switched the controller, the battery shows up without the setting.
+
+**Xbox with a cable**: Windows reports wired controllers as having no battery, so they are not listed.
+
+**GameSir**: the receiver looks like a wired Xbox 360 controller to Windows, which therefore always sees a full battery. BudPop asks the controller for the real level over its vendor HID channel instead. While charging the controller hides its level, so the last known one is shown.
 
 ### Adding a headset that is not detected
 
@@ -116,7 +126,7 @@ Useful flags while developing (a second launch forwards them to the running inst
 ```
 crates/
   budpop-bt/            Bluetooth core (Rust, no UI)
-    src/protocols/      Apple, Fast Pair and Xiaomi advertisement parsers, GameSir HID
+    src/protocols/      Apple, Fast Pair and Xiaomi advertisements; GameSir, PlayStation and Xbox controllers
     src/tracker.rs      Matches connected headsets with nearby advertisements
     src/gamepad.rs      Connection and battery changes of game controllers
     src/catalog.rs      Brand, model and shape from the Windows device info
@@ -129,11 +139,11 @@ crates/
     src/shared/         3D scene, battery components, types
 ```
 
-The 3D models are detailed GLB files in `crates/budpop/public/models/`, per model line (AirPods Pro, AirPods 4) or per family: earbuds with a stem, stemless earbuds, over-ear headphones and game controllers. They are third party models under CC BY 4.0, credited in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). If a file is missing, a generic shape built in code (`src/shared/scene.ts`) is used. See [docs/3d-models.md](docs/3d-models.md) to add or replace models.
+The 3D models are detailed GLB files in `crates/budpop/public/models/`, per model line (AirPods Pro, AirPods 4, DualSense) or per family: earbuds with a stem, stemless earbuds, over-ear headphones and game controllers. They are third party models under CC BY 4.0, credited in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). If a file is missing, a generic shape built in code (`src/shared/scene.ts`) is used. See [docs/3d-models.md](docs/3d-models.md) to add or replace models.
 
 ## Disclaimer
 
-BudPop is an independent project. It is not affiliated with, endorsed or sponsored by Apple, Xiaomi, Google, GameSir, Microsoft or any other device maker. AirPods, Beats, Redmi, Xiaomi, Fast Pair, GameSir and Xbox are trademarks of their respective owners and are used only to describe compatibility.
+BudPop is an independent project. It is not affiliated with, endorsed or sponsored by Apple, Xiaomi, Google, GameSir, Microsoft, Sony or any other device maker. AirPods, Beats, Redmi, Xiaomi, Fast Pair, GameSir, Xbox, PlayStation, DualSense and DualShock are trademarks of their respective owners and are used only to describe compatibility.
 
 ## License
 

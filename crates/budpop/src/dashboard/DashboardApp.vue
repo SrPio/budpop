@@ -135,6 +135,7 @@ onBeforeUnmount(() => {
             <button class="btn" @click="preview('bean')">{{ t.dashboard.bean }}</button>
             <button class="btn" @click="preview('headphones')">{{ t.dashboard.headphones }}</button>
             <button class="btn" @click="preview('gamepad')">{{ t.dashboard.gamepad }}</button>
+            <button class="btn" @click="preview('playstation')">{{ t.dashboard.playstation }}</button>
           </div>
         </div>
 
@@ -182,6 +183,14 @@ onBeforeUnmount(() => {
             <span>{{ settings.lowBatteryThreshold }}%</span>
           </div>
         </div>
+
+        <label class="row toggle">
+          <span>
+            <span class="label">{{ t.dashboard.playstationBattery }}</span>
+            <span class="hint">{{ t.dashboard.playstationBatteryHint }}</span>
+          </span>
+          <input v-model="settings.playstationBluetoothBattery" type="checkbox" />
+        </label>
 
         <label class="row toggle">
           <span class="label">{{ t.dashboard.launchAtLogin }}</span>

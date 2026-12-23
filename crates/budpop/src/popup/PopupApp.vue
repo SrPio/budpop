@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { api, EVENTS } from "../shared/api";
 import { modelName, t } from "../shared/i18n";
-import { batteryItems, type HeadsetState, type PopupPayload } from "../shared/types";
+import { batteryItems, isGamepad, type HeadsetState, type PopupPayload } from "../shared/types";
 import { renderSnapshot } from "../shared/scene";
 import BatteryChip from "../shared/BatteryChip.vue";
 import BatteryRing from "../shared/BatteryRing.vue";
@@ -27,7 +27,9 @@ const subtitle = computed(() => {
   if (!payload.value) return "";
   if (payload.value.reason === "low_battery") return t.popup.lowBattery;
   if (items.value.length === 0) {
-    return headset.value?.singleCharging ? t.battery.charging : t.popup.reading;
+    if (headset.value?.singleCharging) return t.battery.charging;
+    // Some controllers never tell their battery.
+    return headset.value && isGamepad(headset.value) ? t.popup.connected : t.popup.reading;
   }
   return payload.value.reason === "preview" ? t.popup.preview : t.popup.connected;
 });
@@ -119,6 +121,7 @@ onBeforeUnmount(() => {
             v-for="item in items"
             :key="item.key"
             :level="item.level"
+            :step="item.step"
             :charging="item.charging"
             :label="item.short"
           />
@@ -141,6 +144,7 @@ onBeforeUnmount(() => {
           v-for="item in items"
           :key="item.key"
           :level="item.level"
+          :step="item.step"
           :charging="item.charging"
           :label="item.label"
           :size="56"

@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use windows::core::IInspectable;
 use windows::core::{Ref, Result, HSTRING};
-use windows::Devices::Bluetooth::{BluetoothDevice, BluetoothMajorClass};
+use windows::Devices::Bluetooth::{BluetoothDevice, BluetoothLEDevice, BluetoothMajorClass};
 use windows::Devices::Enumeration::{
     DeviceInformation, DeviceInformationKind, DeviceInformationUpdate,
     DeviceWatcher as WinDeviceWatcher,
@@ -187,6 +187,37 @@ pub fn resolve_device(id: &str) -> Result<ResolvedDevice> {
         },
         container_id,
         is_audio,
+    })
+}
+
+/// Whether a paired Bluetooth device, classic or LE, is connected. Its device
+/// nodes are no proof: those of LE devices stay present while it is off.
+/// Blocking.
+pub(super) fn is_connected(container_id: &str) -> bool {
+    // Only the selectors built by Windows avoid a 30 second inquiry.
+    [
+        BluetoothLEDevice::GetDeviceSelectorFromPairingState(true),
+        BluetoothDevice::GetDeviceSelectorFromPairingState(true),
+    ]
+    .into_iter()
+    .flatten()
+    .any(|aqs| {
+        DeviceInformation::FindAllAsyncWithKindAqsFilterAndAdditionalProperties(
+            &aqs,
+            &keys(&[KEY_IS_CONNECTED, KEY_CONTAINER_ID]),
+            DeviceInformationKind::AssociationEndpoint,
+        )
+        .and_then(|op| op.join())
+        .is_ok_and(|devices| {
+            devices
+                .into_iter()
+                .filter_map(|info| info.Properties().ok())
+                .any(|props| {
+                    get_bool(&props, KEY_IS_CONNECTED) == Some(true)
+                        && get_guid(&props, KEY_CONTAINER_ID)
+                            .is_some_and(|guid| format!("{{{guid:?}}}") == container_id)
+                })
+        })
     })
 }
 

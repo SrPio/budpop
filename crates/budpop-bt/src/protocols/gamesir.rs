@@ -14,6 +14,8 @@
 //!
 //! Buffers here include the leading report id byte Windows adds (always 0).
 
+use crate::gamepad::Reading;
+
 pub const VENDOR_ID: u16 = 0x3537;
 pub const USAGE_PAGE: u16 = 0xFF7A;
 /// Report size, including the report id byte.
@@ -39,13 +41,6 @@ pub const MODELS: &[GameSirModel] = &[GameSirModel {
     product_ids: &[0x100F, 0x1098],
 }];
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Reading {
-    Level(u8),
-    /// On the charger; the controller hides its level.
-    Charging,
-}
-
 pub fn request() -> [u8; REPORT_LEN] {
     let mut report = [0; REPORT_LEN];
     report[KIND_OFFSET] = STATE_REPORT;
@@ -59,8 +54,8 @@ pub fn parse(report: &[u8]) -> Option<Reading> {
         return None;
     }
     match *report.get(LEVEL_OFFSET)? {
-        LEVEL_CHARGING => Some(Reading::Charging),
-        level @ 0..=100 => Some(Reading::Level(level)),
+        LEVEL_CHARGING => Some(Reading::charging(None)),
+        level @ 0..=100 => Some(Reading::level(level)),
         _ => None,
     }
 }
@@ -74,13 +69,16 @@ mod tests {
     fn reads_level() {
         // Captured from a Nova Lite 2 receiver; GameSir Connect showed 81%.
         let reply = "00 01 e3 d9 84 79 03 01 00 00 00 28 00 00 00 00 00 04 02 51 00 00";
-        assert_eq!(parse(&from_hex(reply).unwrap()), Some(Reading::Level(81)));
+        assert_eq!(parse(&from_hex(reply).unwrap()), Some(Reading::level(81)));
     }
 
     #[test]
     fn reads_charging() {
         let reply = "00 01 c1 77 ab 55 03 01 00 00 00 31 00 00 00 00 00 04 02 ff 00 00";
-        assert_eq!(parse(&from_hex(reply).unwrap()), Some(Reading::Charging));
+        assert_eq!(
+            parse(&from_hex(reply).unwrap()),
+            Some(Reading::charging(None))
+        );
     }
 
     #[test]

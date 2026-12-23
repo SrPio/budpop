@@ -10,13 +10,17 @@ const en = {
     rightShort: "R",
     case: "Case",
     charging: "Charging",
+    empty: "Empty",
+    low: "Low",
+    medium: "Medium",
+    full: "Full",
   },
   sources: {
     none: "Waiting for battery data",
     apple: "Apple proximity broadcast",
     fast_pair: "Google Fast Pair broadcast",
     xiaomi: "Xiaomi broadcast",
-    gamesir: "Reported by the controller",
+    controller: "Reported by the controller",
     windows: "Reported by Windows",
   } as Record<BatterySource, string>,
   popup: {
@@ -38,6 +42,8 @@ const en = {
     notInEar: "Not in ear",
     showPopup: "Show popup",
     waiting: "Waiting for battery data…",
+    noBattery: "Connected. This controller is not reporting its battery.",
+    playstationHint: "Over Bluetooth, turn on “PlayStation battery over Bluetooth” below.",
   },
   dashboard: {
     yourEarbuds: "Your devices",
@@ -52,7 +58,8 @@ const en = {
     stem: "Stem earbuds",
     bean: "Stemless earbuds",
     headphones: "Headphones",
-    gamepad: "Controller",
+    gamepad: "Xbox controller",
+    playstation: "PlayStation controller",
     hideAfter: "Hide after",
     modelColor: "Model color",
     customColor: "Custom color",
@@ -60,9 +67,12 @@ const en = {
     lowBatteryAlert: "Low battery alert",
     lowBatteryHint: (level: number) => `Shows the popup once when a battery drops to ${level}%.`,
     alertLevel: "Alert level",
+    playstationBattery: "PlayStation battery over Bluetooth",
+    playstationBatteryHint:
+      "Switches the controller to its full mode. Some games may stop detecting its buttons until you turn it off and on. Not needed over USB.",
     launchAtLogin: "Start BudPop when I sign in",
     disclaimer:
-      "BudPop is not affiliated with Apple, Xiaomi, GameSir or any other device maker. Product names are trademarks of their respective owners.",
+      "BudPop is not affiliated with Apple, Xiaomi, GameSir, Microsoft, Sony or any other device maker. Product names are trademarks of their respective owners.",
   },
   capture: {
     title: "Teach BudPop a new headset",
@@ -93,13 +103,17 @@ const es: Messages = {
     rightShort: "D",
     case: "Estuche",
     charging: "Cargando",
+    empty: "Vacía",
+    low: "Baja",
+    medium: "Media",
+    full: "Llena",
   },
   sources: {
     none: "Esperando datos de batería",
     apple: "Señal de proximidad de Apple",
     fast_pair: "Señal de Google Fast Pair",
     xiaomi: "Señal de Xiaomi",
-    gamesir: "Informado por el mando",
+    controller: "Informado por el mando",
     windows: "Informado por Windows",
   },
   popup: {
@@ -121,6 +135,8 @@ const es: Messages = {
     notInEar: "Fuera del oído",
     showPopup: "Mostrar aviso",
     waiting: "Esperando datos de batería…",
+    noBattery: "Conectado. Este mando no está informando su batería.",
+    playstationHint: "Por Bluetooth, activa «Batería de PlayStation por Bluetooth» más abajo.",
   },
   dashboard: {
     yourEarbuds: "Tus dispositivos",
@@ -137,7 +153,8 @@ const es: Messages = {
     stem: "Con tallo",
     bean: "Sin tallo",
     headphones: "De diadema",
-    gamepad: "Mando",
+    gamepad: "Mando Xbox",
+    playstation: "Mando PlayStation",
     hideAfter: "Ocultar después de",
     modelColor: "Color del modelo",
     customColor: "Color personalizado",
@@ -145,9 +162,12 @@ const es: Messages = {
     lowBatteryAlert: "Alerta de batería baja",
     lowBatteryHint: (level) => `Muestra el aviso una vez cuando una batería baja al ${level}%.`,
     alertLevel: "Nivel de alerta",
+    playstationBattery: "Batería de PlayStation por Bluetooth",
+    playstationBatteryHint:
+      "Cambia el mando a su modo completo. Algunos juegos pueden dejar de detectar los botones hasta que lo apagues y enciendas. Por USB no hace falta.",
     launchAtLogin: "Abrir BudPop al iniciar sesión",
     disclaimer:
-      "BudPop no está afiliado a Apple, Xiaomi, GameSir ni a ningún otro fabricante. Los nombres de productos son marcas registradas de sus respectivos propietarios.",
+      "BudPop no está afiliado a Apple, Xiaomi, GameSir, Microsoft, Sony ni a ningún otro fabricante. Los nombres de productos son marcas registradas de sus respectivos propietarios.",
   },
   capture: {
     title: "Enséñale a BudPop unos audífonos nuevos",

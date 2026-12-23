@@ -52,6 +52,9 @@ pub fn save_settings(
             tr("Cannot save settings", "No se pueden guardar los ajustes")
         )
     })?;
+    if let Some(engine) = state.engine() {
+        engine.set_playstation_full_reports(settings.playstation_bluetooth_battery);
+    }
     *state.settings.write().unwrap() = settings.clone();
     Ok(settings)
 }

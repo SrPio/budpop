@@ -4,7 +4,7 @@ import { t } from "./i18n";
 import { levelTone } from "./types";
 
 const props = withDefaults(
-  defineProps<{ level: number; charging: boolean; label: string; size?: number }>(),
+  defineProps<{ level: number; step?: string; charging: boolean; label: string; size?: number }>(),
   { size: 64 },
 );
 
@@ -38,7 +38,8 @@ const tone = computed(() => (props.charging ? "ok" : levelTone(props.level)));
       <svg v-if="charging" class="bolt" viewBox="0 0 10 16" :aria-label="t.battery.charging">
         <path d="M6 0 0 9h4l-1 7 7-10H6l1-6z" />
       </svg>
-      <span class="pct">{{ level }}<small>%</small></span>
+      <span v-if="step" class="pct step">{{ step }}</span>
+      <span v-else class="pct">{{ level }}<small>%</small></span>
     </div>
     <div class="label">{{ label }}</div>
   </div>
@@ -83,6 +84,9 @@ svg {
   font-weight: 600;
   font-size: 15px;
   font-variant-numeric: tabular-nums;
+}
+.pct.step {
+  font-size: 12px;
 }
 .pct small {
   font-size: 10px;

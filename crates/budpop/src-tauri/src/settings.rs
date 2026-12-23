@@ -34,6 +34,10 @@ pub struct Settings {
     /// Base color of the 3D model, CSS hex.
     pub model_color: String,
     pub launch_at_login: bool,
+    /// Switch PlayStation controllers to full reports over Bluetooth to read
+    /// their battery. Off by default: it breaks DirectInput in other programs
+    /// until the controller is turned off.
+    pub playstation_bluetooth_battery: bool,
 }
 
 impl Default for Settings {
@@ -46,6 +50,7 @@ impl Default for Settings {
             low_battery_threshold: 20,
             model_color: "#f4f4f2".into(),
             launch_at_login: false,
+            playstation_bluetooth_battery: false,
         }
     }
 }
@@ -106,5 +111,6 @@ mod tests {
         let s: Settings = serde_json::from_str(r#"{"popupMode":"large"}"#).unwrap();
         assert_eq!(s.popup_mode, PopupMode::Large);
         assert_eq!(s.popup_duration_secs, 5);
+        assert!(!s.playstation_bluetooth_battery);
     }
 }

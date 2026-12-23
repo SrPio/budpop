@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watchEffect } from "vue";
 import { modelName, t } from "../shared/i18n";
-import { batteryItems, type HeadsetState } from "../shared/types";
+import { batteryItems, isGamepad, type HeadsetState } from "../shared/types";
 import { renderSnapshot } from "../shared/scene";
 import BatteryRing from "../shared/BatteryRing.vue";
 
@@ -24,6 +24,12 @@ const inEar = computed(() => {
   if (leftInEar && rightInEar) return t.headset.inEarBoth;
   if (leftInEar) return t.headset.inEarLeft;
   return rightInEar ? t.headset.inEarRight : t.headset.notInEar;
+});
+const emptyText = computed(() => {
+  if (props.headset.singleCharging) return t.battery.charging;
+  if (!isGamepad(props.headset)) return t.headset.waiting;
+  const hint = props.headset.brand === "playstation" ? ` ${t.headset.playstationHint}` : "";
+  return t.headset.noBattery + hint;
 });
 /** Name given in Windows, when it says more than the model, and wearing state. */
 const meta = computed(() => {
@@ -50,12 +56,13 @@ const meta = computed(() => {
           v-for="item in items"
           :key="item.key"
           :level="item.level"
+          :step="item.step"
           :charging="item.charging"
           :label="item.label"
           :size="62"
         />
       </div>
-      <p v-else class="empty">{{ headset.singleCharging ? t.battery.charging : t.headset.waiting }}</p>
+      <p v-else class="empty">{{ emptyText }}</p>
       <p class="source">{{ t.sources[headset.source] }}</p>
     </div>
   </article>

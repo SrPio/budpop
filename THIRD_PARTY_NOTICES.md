@@ -16,7 +16,7 @@ No third party images or fonts are bundled; the UI uses the fonts installed with
 
 ## 3D models
 
-Models in `crates/budpop/public/models/` are listed here with their author, source and license (see `docs/3d-models.md`). The headset models were modified for BudPop: split into case, lid and buds, posed closed for the opening animation, reduced in polygons, and compressed (meshopt geometry, WebP textures). The controller was modified too: logos and word mark removed, light tintable body, turned to face the front, reduced in polygons and compressed the same way.
+Models in `crates/budpop/public/models/` are listed here with their author, source and license (see `docs/3d-models.md`). The headset models were modified for BudPop: split into case, lid and buds, posed closed for the opening animation, reduced in polygons, and compressed (meshopt geometry, WebP textures). The Xbox style controller was modified too: logos and word mark removed, light tintable body, turned to face the front, reduced in polygons and compressed the same way. In the DualSense the word mark was removed, the logo shaped home button replaced with a plain round one, and the light parts split off so they can be tinted; it was also turned to face the front, reduced in polygons and compressed the same way.
 
 | File | Model | Author | Source | License |
 |---|---|---|---|---|
@@ -26,3 +26,4 @@ Models in `crates/budpop/public/models/` are listed here with their author, sour
 | `bean.glb` | "TWS buds \| Low poly \| Sci-fi \| Blender" | [Himesh Singh](https://sketchfab.com/Himesh_Singh) | [Sketchfab](https://sketchfab.com/3d-models/tws-buds-low-poly-sci-fi-blender-d05c7996482f451ab405f9323e22eece) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `headphones.glb` | "Airpods max sky blue" | [polyman Studio](https://sketchfab.com/Polyman_3D) | [Sketchfab](https://sketchfab.com/3d-models/airpods-max-sky-blue-3d0643db08fc4ef89bda55a74077ece4) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `gamepad.glb` | "Xbox Elite Controller" | [Rusfort](https://sketchfab.com/Rusfort) | [Sketchfab](https://sketchfab.com/3d-models/xbox-elite-controller-32aad0ff25f7446b8afe649ea3cc9e43) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `dualsense.glb` | "Playstation 5 Dualsense" | [AHarmlessPotato](https://sketchfab.com/AHarmlessPotato) | [Sketchfab](https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |

@@ -1,32 +1,24 @@
-//! Polls GameSir controllers over HID.
+//! Finds game controllers and polls their battery.
 
+use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use windows::core::{Error, Owned, Result, HSTRING, PCWSTR};
-use windows::Win32::Devices::DeviceAndDriverInstallation::{
-    CM_Get_Device_Interface_ListW, CM_Get_Device_Interface_List_SizeW,
-    CM_GET_DEVICE_INTERFACE_LIST_PRESENT, CR_SUCCESS,
-};
-use windows::Win32::Devices::HumanInterfaceDevice::{
-    HidD_FreePreparsedData, HidD_GetHidGuid, HidD_GetPreparsedData, HidP_GetCaps, HIDP_CAPS,
-    HIDP_STATUS_SUCCESS, PHIDP_PREPARSED_DATA,
-};
-use windows::Win32::Foundation::{
-    ERROR_IO_PENDING, GENERIC_READ, GENERIC_WRITE, HANDLE, WAIT_OBJECT_0,
-};
-use windows::Win32::Storage::FileSystem::{
-    CreateFileW, ReadFile, WriteFile, FILE_FLAG_OVERLAPPED, FILE_SHARE_READ, FILE_SHARE_WRITE,
-    OPEN_EXISTING,
-};
-use windows::Win32::System::Threading::{CreateEventW, WaitForSingleObject};
-use windows::Win32::System::IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED};
+use windows::core::HSTRING;
+use windows::Devices::Enumeration::DeviceInformation;
 
-use crate::gamepad::{GamepadEvent, GamepadTracker};
-use crate::protocols::gamesir::{self, GameSirModel, Reading, REPORT_LEN};
+use super::battery::windows_battery_level;
+use super::devices::is_connected;
+use super::props::{get_guid, keys};
+use super::{hid, xinput};
+use crate::gamepad::{GamepadEvent, GamepadInfo, GamepadTracker, Reading};
+use crate::protocols::gamesir::{self, GameSirModel};
+use crate::protocols::playstation::{self, PlayStationModel, Report};
+use crate::protocols::xbox;
+use crate::state::{BatterySource, Brand, ShapeFamily};
 
 /// How often to look for controllers that are off or were just plugged in.
 const SEARCH_INTERVAL: Duration = Duration::from_secs(3);
@@ -35,18 +27,22 @@ const BATTERY_INTERVAL: Duration = Duration::from_secs(20);
 /// A controller that is on answers within a few milliseconds.
 const REPLY_TIMEOUT: Duration = Duration::from_millis(1000);
 
+const KEY_CONTAINER_ID: &str = "System.Devices.ContainerId";
+
 /// Watches known controllers from a background thread until dropped.
 pub struct GamepadWatcher {
     stop: Arc<AtomicBool>,
 }
 
 impl GamepadWatcher {
-    pub fn start(tx: Sender<GamepadEvent>) -> std::io::Result<Self> {
+    /// `full_reports` allows switching PlayStation controllers to full reports
+    /// over Bluetooth (see `protocols::playstation`). It can change any time.
+    pub fn start(tx: Sender<GamepadEvent>, full_reports: Arc<AtomicBool>) -> std::io::Result<Self> {
         let stop = Arc::new(AtomicBool::new(false));
         let stopped = stop.clone();
         thread::Builder::new()
             .name("budpop-gamepads".into())
-            .spawn(move || run(&tx, &stopped))?;
+            .spawn(move || run(&tx, &full_reports, &stopped))?;
         Ok(Self { stop })
     }
 }
@@ -57,106 +53,262 @@ impl Drop for GamepadWatcher {
     }
 }
 
+/// How to reach a controller.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Source {
+    GameSir {
+        model: &'static GameSirModel,
+        paths: Vec<String>,
+    },
+    PlayStation {
+        model: &'static PlayStationModel,
+        path: String,
+        bluetooth: bool,
+    },
+    XboxBluetooth {
+        name: &'static str,
+        container: String,
+    },
+    XInput {
+        slot: u32,
+        name: &'static str,
+        brand: Brand,
+    },
+}
+
+impl Source {
+    fn info(&self) -> GamepadInfo {
+        match self {
+            Source::GameSir { model, .. } => GamepadInfo {
+                id: model.id.into(),
+                name: model.name,
+                brand: Brand::GameSir,
+                family: ShapeFamily::Gamepad,
+                source: BatterySource::Controller,
+                min_rise: 5,
+            },
+            Source::PlayStation { model, path, .. } => GamepadInfo {
+                id: path.to_ascii_lowercase(),
+                name: model.name,
+                brand: Brand::PlayStation,
+                family: ShapeFamily::PlayStation,
+                source: BatterySource::Controller,
+                // Levels come in steps of 10: ignore a single step up.
+                min_rise: 11,
+            },
+            Source::XboxBluetooth { name, container } => GamepadInfo {
+                id: format!("xbox:{container}"),
+                name,
+                brand: Brand::Xbox,
+                family: ShapeFamily::Gamepad,
+                source: BatterySource::Windows,
+                min_rise: 1,
+            },
+            Source::XInput { slot, name, brand } => GamepadInfo {
+                id: format!("xinput:{slot}"),
+                name,
+                brand: *brand,
+                family: ShapeFamily::Gamepad,
+                source: BatterySource::Windows,
+                min_rise: 1,
+            },
+        }
+    }
+
+    /// Battery right now, `None` when the controller is off.
+    fn poll(&self, full_reports: bool) -> Option<Reading> {
+        match self {
+            Source::GameSir { paths, .. } => paths.iter().find_map(|path| query_gamesir(path)),
+            Source::PlayStation {
+                model,
+                path,
+                bluetooth,
+            } => query_playstation(model, path, *bluetooth, full_reports),
+            Source::XboxBluetooth { container, .. } => {
+                if !is_connected(container) {
+                    return None;
+                }
+                Some(windows_battery_level(container).map_or(Reading::UNKNOWN, Reading::level))
+            }
+            Source::XInput { slot, .. } => xinput::battery(*slot),
+        }
+    }
+}
+
 struct Polled {
-    model: &'static GameSirModel,
+    source: Source,
     tracker: GamepadTracker,
-    /// Interfaces present at the last poll.
-    paths: Vec<String>,
     next_poll: Instant,
 }
 
-fn run(tx: &Sender<GamepadEvent>, stop: &AtomicBool) {
-    let mut gamepads: Vec<Polled> = gamesir::MODELS
-        .iter()
-        .map(|model| Polled {
-            model,
-            tracker: GamepadTracker::new(model),
-            paths: Vec::new(),
-            next_poll: Instant::now(),
-        })
-        .collect();
+fn run(tx: &Sender<GamepadEvent>, full_reports: &AtomicBool, stop: &AtomicBool) {
+    let mut gamepads: BTreeMap<String, Polled> = BTreeMap::new();
+    let mut containers = HashMap::new();
+    let mut initial = true;
+    let mut last_full = full_reports.load(Ordering::Relaxed);
 
     while !stop.load(Ordering::Relaxed) {
-        let present = hid_interfaces();
-        for pad in &mut gamepads {
-            let paths = matching(&present, pad.model);
-            // Plugging or unplugging anything is worth an immediate check.
-            if paths == pad.paths && Instant::now() < pad.next_poll {
-                continue;
-            }
-            let reading = paths.iter().find_map(|path| query(path));
-            pad.paths = paths;
-            if let Some(event) = pad.tracker.on_poll(reading) {
+        let full = full_reports.load(Ordering::Relaxed);
+        let setting_changed = std::mem::replace(&mut last_full, full) != full;
+
+        let mut found: BTreeMap<String, Source> = discover(&hid::interfaces(), &mut containers)
+            .into_iter()
+            .map(|source| (source.info().id, source))
+            .collect();
+        for (id, source) in &found {
+            gamepads.entry(id.clone()).or_insert_with(|| Polled {
+                source: source.clone(),
+                tracker: GamepadTracker::new(source.info()),
+                next_poll: Instant::now(),
+            });
+        }
+
+        for (id, pad) in &mut gamepads {
+            let reading = match found.remove(id) {
+                Some(source) => {
+                    // A new way to reach it is worth an immediate check.
+                    let changed = std::mem::replace(&mut pad.source, source) != pad.source;
+                    if !changed && !setting_changed && Instant::now() < pad.next_poll {
+                        continue;
+                    }
+                    pad.source.poll(full)
+                }
+                None => None,
+            };
+            if let Some(event) = pad.tracker.on_poll(reading, initial) {
                 if tx.send(event).is_err() {
                     return;
                 }
             }
             pad.next_poll = Instant::now()
-                + if pad.tracker.is_stable() {
+                + if pad.tracker.is_settled() {
                     BATTERY_INTERVAL
                 } else {
                     SEARCH_INTERVAL
                 };
         }
+        gamepads.retain(|_, pad| pad.tracker.is_connected());
+        initial = false;
         thread::sleep(SEARCH_INTERVAL);
     }
+}
+
+/// Controllers that may be on, given the HID interfaces present.
+fn discover(present: &[String], containers: &mut HashMap<String, String>) -> Vec<Source> {
+    let mut sources = hid_sources(present);
+    containers.retain(|path, _| present.contains(path));
+
+    for path in present {
+        let Some(name) = hid::device_ids(path)
+            .filter(|ids| ids.vendor == xbox::VENDOR_ID && ids.bluetooth)
+            .and_then(|ids| xbox::bluetooth_name(ids.product))
+        else {
+            continue;
+        };
+        if !containers.contains_key(path) {
+            let Some(container) = container_id(path) else {
+                continue;
+            };
+            containers.insert(path.clone(), container);
+        }
+        // A controller has several interfaces; they share its container and
+        // therefore its id, so duplicates collapse later.
+        sources.push(Source::XboxBluetooth {
+            name,
+            container: containers[path].clone(),
+        });
+    }
+
+    for slot in 0..xinput::SLOTS {
+        if xinput::battery(slot).is_none() {
+            continue;
+        }
+        let (vendor, product) = xinput::ids(slot).unwrap_or_default();
+        let is_xbox = vendor == xbox::VENDOR_ID;
+        if is_xbox && xbox::bluetooth_name(product).is_some() {
+            continue;
+        }
+        sources.push(Source::XInput {
+            slot,
+            name: if is_xbox {
+                "Xbox Wireless Controller"
+            } else {
+                "XInput Controller"
+            },
+            brand: if is_xbox { Brand::Xbox } else { Brand::Other },
+        });
+    }
+    sources
+}
+
+/// Controllers read directly over HID.
+fn hid_sources(present: &[String]) -> Vec<Source> {
+    let mut sources: Vec<Source> = gamesir::MODELS
+        .iter()
+        .map(|model| Source::GameSir {
+            model,
+            paths: gamesir_paths(present, model),
+        })
+        .filter(|source| !matches!(source, Source::GameSir { paths, .. } if paths.is_empty()))
+        .collect();
+    sources.extend(present.iter().filter_map(|path| {
+        let ids = hid::device_ids(path).filter(|ids| ids.vendor == playstation::VENDOR_ID)?;
+        Some(Source::PlayStation {
+            model: playstation::model(ids.product)?,
+            path: path.clone(),
+            bluetooth: ids.bluetooth,
+        })
+    }));
+    sources
 }
 
 /// Interfaces of a model, in the order of its product ids. The gamepad
 /// interfaces (`&ig_`) are left out: games use them and they never carry the
 /// vendor collection.
-fn matching(present: &[String], model: &GameSirModel) -> Vec<String> {
+fn gamesir_paths(present: &[String], model: &GameSirModel) -> Vec<String> {
     model
         .product_ids
         .iter()
         .flat_map(|pid| {
-            let id = format!("vid_{:04x}&pid_{pid:04x}", gamesir::VENDOR_ID);
             present.iter().filter(move |path| {
-                let path = path.to_ascii_lowercase();
-                path.contains(&id) && !path.contains("&ig_")
+                hid::device_ids(path)
+                    .is_some_and(|ids| ids.vendor == gamesir::VENDOR_ID && ids.product == *pid)
+                    && !path.to_ascii_lowercase().contains("&ig_")
             })
         })
         .cloned()
         .collect()
 }
 
-/// Paths of every HID interface currently present.
-fn hid_interfaces() -> Vec<String> {
-    // SAFETY: the buffer passed to the list call has the size it is told.
-    unsafe {
-        let guid = HidD_GetHidGuid();
-        let flags = CM_GET_DEVICE_INTERFACE_LIST_PRESENT;
-        let mut len = 0;
-        if CM_Get_Device_Interface_List_SizeW(&mut len, &guid, PCWSTR::null(), flags) != CR_SUCCESS
-        {
-            return Vec::new();
-        }
-        let mut buffer = vec![0u16; len as usize];
-        if CM_Get_Device_Interface_ListW(&guid, PCWSTR::null(), &mut buffer, flags) != CR_SUCCESS {
-            return Vec::new();
-        }
-        buffer
-            .split(|c| *c == 0)
-            .filter(|path| !path.is_empty())
-            .map(String::from_utf16_lossy)
-            .collect()
-    }
+/// PnP container of an interface, "{GUID}".
+fn container_id(path: &str) -> Option<String> {
+    let info = DeviceInformation::CreateFromIdAsyncAdditionalProperties(
+        &HSTRING::from(path),
+        &keys(&[KEY_CONTAINER_ID]),
+    )
+    .and_then(|op| op.join())
+    .ok()?;
+    let guid = get_guid(&info.Properties().ok()?, KEY_CONTAINER_ID)?;
+    Some(format!("{{{guid:?}}}"))
 }
 
-/// Asks a controller for its battery. `None` when the interface is not the
-/// vendor collection, cannot be opened, or the controller is off.
-fn query(path: &str) -> Option<Reading> {
-    let device = open(path).ok()?;
-    if !is_vendor_collection(*device) {
+/// Asks a GameSir controller for its battery. `None` when the interface is not
+/// the vendor collection, cannot be opened, or the controller is off.
+fn query_gamesir(path: &str) -> Option<Reading> {
+    let device = hid::open(path).ok()?;
+    let caps = device.capabilities()?;
+    if caps.UsagePage != gamesir::USAGE_PAGE
+        || caps.InputReportByteLength as usize != gamesir::REPORT_LEN
+        || caps.OutputReportByteLength as usize != gamesir::REPORT_LEN
+    {
         return None;
     }
     let deadline = Instant::now() + REPLY_TIMEOUT;
-    let mut request = gamesir::request();
-    transfer(*device, Direction::Write, &mut request, deadline).ok()?;
+    device.write(&mut gamesir::request(), deadline).ok()?;
     // Input state reports share the collection: skip them until the reply.
-    let mut report = [0u8; REPORT_LEN];
+    let mut report = [0u8; gamesir::REPORT_LEN];
     while Instant::now() < deadline {
-        let len = transfer(*device, Direction::Read, &mut report, deadline).ok()?;
+        let len = device.read(&mut report, deadline).ok()?;
         if let Some(reading) = gamesir::parse(&report[..len]) {
             return Some(reading);
         }
@@ -164,109 +316,108 @@ fn query(path: &str) -> Option<Reading> {
     None
 }
 
-fn open(path: &str) -> Result<Owned<HANDLE>> {
-    // SAFETY: the path outlives the call and the handle is owned by the result.
-    unsafe {
-        CreateFileW(
-            &HSTRING::from(path),
-            GENERIC_READ.0 | GENERIC_WRITE.0,
-            FILE_SHARE_READ | FILE_SHARE_WRITE,
-            None,
-            OPEN_EXISTING,
-            FILE_FLAG_OVERLAPPED,
-            None,
-        )
-        .map(|handle| Owned::new(handle))
+/// Listens to a PlayStation controller. `None` when the interface is not the
+/// gamepad, cannot be opened, or the controller is off.
+fn query_playstation(
+    model: &PlayStationModel,
+    path: &str,
+    bluetooth: bool,
+    full_reports: bool,
+) -> Option<Reading> {
+    const GENERIC_DESKTOP: u16 = 0x01;
+    const GAMEPAD: u16 = 0x05;
+
+    let device = hid::open(path).ok()?;
+    let caps = device.capabilities()?;
+    if (caps.UsagePage, caps.Usage) != (GENERIC_DESKTOP, GAMEPAD) {
+        return None;
     }
-}
-
-fn is_vendor_collection(device: HANDLE) -> bool {
-    let mut data = PHIDP_PREPARSED_DATA::default();
-    let mut caps = HIDP_CAPS::default();
-    // SAFETY: the preparsed data is only used, and freed, when it was returned.
-    unsafe {
-        if !HidD_GetPreparsedData(device, &mut data) {
-            return false;
-        }
-        let status = HidP_GetCaps(data, &mut caps);
-        let _ = HidD_FreePreparsedData(data);
-        status == HIDP_STATUS_SUCCESS
-            && caps.UsagePage == gamesir::USAGE_PAGE
-            && caps.InputReportByteLength as usize == REPORT_LEN
-            && caps.OutputReportByteLength as usize == REPORT_LEN
-    }
-}
-
-#[derive(Clone, Copy)]
-enum Direction {
-    Read,
-    Write,
-}
-
-/// Reads or writes one report, giving up at the deadline.
-fn transfer(
-    device: HANDLE,
-    direction: Direction,
-    buffer: &mut [u8],
-    deadline: Instant,
-) -> Result<usize> {
-    // SAFETY: `buffer`, `overlapped` and the event outlive the operation: it is
-    // always waited for, after cancelling it on timeout, before returning.
-    unsafe {
-        let event = Owned::new(CreateEventW(None, true, false, None)?);
-        let mut overlapped = OVERLAPPED {
-            hEvent: *event,
-            ..Default::default()
+    let mut report = vec![0u8; caps.InputReportByteLength as usize];
+    let mut switched = false;
+    let mut deadline = Instant::now() + REPLY_TIMEOUT;
+    while Instant::now() < deadline {
+        let Ok(len) = device.read(&mut report, deadline) else {
+            break;
         };
-        let started = match direction {
-            Direction::Read => ReadFile(device, Some(buffer), None, Some(&mut overlapped)),
-            Direction::Write => WriteFile(device, Some(buffer), None, Some(&mut overlapped)),
-        };
-        if let Err(e) = started {
-            if e.code() != Error::from(ERROR_IO_PENDING).code() {
-                return Err(e);
+        match playstation::parse(model.generation, &report[..len], bluetooth) {
+            Some(Report::Battery(reading)) => return Some(reading),
+            Some(Report::ControllerOff) => return None,
+            Some(Report::Minimal) if !full_reports => break,
+            Some(Report::Minimal) if !switched => {
+                switched = true;
+                let mut feature = vec![0u8; (caps.FeatureReportByteLength as usize).max(64)];
+                if !device.feature(model.generation.calibration_report(), &mut feature) {
+                    break;
+                }
+                deadline = Instant::now() + REPLY_TIMEOUT;
             }
-            let left = deadline.saturating_duration_since(Instant::now());
-            if WaitForSingleObject(*event, left.as_millis() as u32) != WAIT_OBJECT_0 {
-                let _ = CancelIoEx(device, Some(&overlapped));
-            }
+            _ => {}
         }
-        let mut transferred = 0;
-        GetOverlappedResult(device, &overlapped, &mut transferred, true)?;
-        Ok(transferred as usize)
     }
+    // It is there, but keeps its battery to itself.
+    Some(Reading::UNKNOWN)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    const GAMESIR_RECEIVER: &str = r"\\?\HID#VID_3537&PID_1098&MI_02#8&1&0&0000#{x}";
+    const GAMESIR_CABLE: &str = r"\\?\HID#VID_3537&PID_100F&MI_02#8&2&0&0000#{x}";
+    const DUALSENSE_BT: &str =
+        r"\\?\HID#{00001124-0000-1000-8000-00805f9b34fb}_VID&0002054c_PID&0ce6#8&3&0&0000#{x}";
+
     #[test]
-    fn matches_cable_before_receiver_and_skips_gamepad_interfaces() {
+    fn finds_hid_controllers() {
         let present: Vec<String> = [
-            r"\\?\HID#VID_3537&PID_1098&MI_02#8&1&0&0000#{x}",
+            GAMESIR_RECEIVER,
             r"\\?\HID#VID_3537&PID_1098&IG_00#9&1&0&0000#{x}",
-            r"\\?\HID#VID_3537&PID_100F&MI_02#8&2&0&0000#{x}",
+            GAMESIR_CABLE,
             r"\\?\HID#VID_046D&PID_C52B&MI_02#8&3&0&0000#{x}",
+            DUALSENSE_BT,
+            r"\\?\HID#VID_054C&PID_0001#8&4&0&0000#{x}",
         ]
         .map(String::from)
         .to_vec();
         assert_eq!(
-            matching(&present, &gamesir::MODELS[0]),
-            [present[2].clone(), present[0].clone()]
+            hid_sources(&present),
+            [
+                Source::GameSir {
+                    model: &gamesir::MODELS[0],
+                    // The cable goes first.
+                    paths: vec![GAMESIR_CABLE.into(), GAMESIR_RECEIVER.into()],
+                },
+                Source::PlayStation {
+                    model: playstation::model(0x0CE6).unwrap(),
+                    path: DUALSENSE_BT.into(),
+                    bluetooth: true,
+                },
+            ]
         );
+        assert!(hid_sources(&[]).is_empty());
     }
 
-    /// Needs a supported controller turned on:
+    /// Lists the controllers that are on right now:
     /// `cargo test -p budpop-bt -- --ignored --nocapture reads_real`
     #[test]
     #[ignore]
-    fn reads_real_controller() {
-        let present = hid_interfaces();
-        let reading = matching(&present, &gamesir::MODELS[0])
+    fn reads_real_controllers() {
+        let sources = discover(&hid::interfaces(), &mut HashMap::new());
+        let start = Instant::now();
+        assert!(!is_connected("{none}"));
+        println!("Bluetooth check: {:?}", start.elapsed());
+        for slot in 0..xinput::SLOTS {
+            println!(
+                "slot {slot}: {:x?} {:?}",
+                xinput::ids(slot),
+                xinput::battery(slot)
+            );
+        }
+        let readings: Vec<_> = sources
             .iter()
-            .find_map(|path| query(path));
-        println!("{reading:?}");
-        assert!(reading.is_some());
+            .filter_map(|s| Some((s.info().name, s.poll(false)?)))
+            .collect();
+        println!("{readings:?}");
+        assert!(!readings.is_empty());
     }
 }

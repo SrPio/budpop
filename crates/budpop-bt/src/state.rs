@@ -9,6 +9,9 @@ pub enum Brand {
     Xiaomi,
     #[serde(rename = "gamesir")]
     GameSir,
+    #[serde(rename = "playstation")]
+    PlayStation,
+    Xbox,
     Other,
 }
 
@@ -22,8 +25,11 @@ pub enum ShapeFamily {
     Bean,
     /// Over-ear headphones without a case.
     Headphones,
-    /// Game controller with a single battery.
+    /// Game controller with a single battery and offset sticks.
     Gamepad,
+    /// Game controller with both sticks at the bottom.
+    #[serde(rename = "playstation")]
+    PlayStation,
 }
 
 /// Where the battery values currently shown come from.
@@ -34,8 +40,8 @@ pub enum BatterySource {
     Apple,
     FastPair,
     Xiaomi,
-    #[serde(rename = "gamesir")]
-    GameSir,
+    /// Asked to a game controller directly.
+    Controller,
     Windows,
 }
 
@@ -78,6 +84,8 @@ pub struct HeadsetState {
     pub single: Option<u8>,
     /// The combined battery is charging; its level may be unknown meanwhile.
     pub single_charging: bool,
+    /// `single` stands for a coarse step (empty, low, medium, full).
+    pub single_approximate: bool,
     pub left_in_ear: Option<bool>,
     pub right_in_ear: Option<bool>,
     pub lid_open: Option<bool>,
