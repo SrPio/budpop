@@ -134,6 +134,7 @@ onBeforeUnmount(() => {
             <button class="btn" @click="preview('stem')">{{ t.dashboard.stem }}</button>
             <button class="btn" @click="preview('bean')">{{ t.dashboard.bean }}</button>
             <button class="btn" @click="preview('headphones')">{{ t.dashboard.headphones }}</button>
+            <button class="btn" @click="preview('gamepad')">{{ t.dashboard.gamepad }}</button>
           </div>
         </div>
 

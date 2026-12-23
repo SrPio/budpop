@@ -26,7 +26,9 @@ const thumbnail = ref("");
 const subtitle = computed(() => {
   if (!payload.value) return "";
   if (payload.value.reason === "low_battery") return t.popup.lowBattery;
-  if (items.value.length === 0) return t.popup.reading;
+  if (items.value.length === 0) {
+    return headset.value?.singleCharging ? t.battery.charging : t.popup.reading;
+  }
   return payload.value.reason === "preview" ? t.popup.preview : t.popup.connected;
 });
 

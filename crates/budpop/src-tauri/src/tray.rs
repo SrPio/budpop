@@ -103,8 +103,11 @@ fn menu_text(headset: &HeadsetState, language: Language) -> String {
 }
 
 fn battery_summary(headset: &HeadsetState, language: Language) -> String {
-    if let Some(level) = headset.single {
-        return format!("{level}%");
+    match (headset.single, headset.single_charging) {
+        (Some(level), true) => return format!("{level}% ⚡"),
+        (Some(level), false) => return format!("{level}%"),
+        (None, true) => return format!("{} ⚡", language.tr("Charging", "Cargando")),
+        (None, false) => {}
     }
     let part = |label: &str, battery: &Battery| {
         battery.level.map(|level| {
@@ -134,7 +137,7 @@ fn build_menu(app: &AppHandle, lines: &[(String, String)]) -> tauri::Result<Menu
     if lines.is_empty() {
         menu.append(&MenuItem::new(
             app,
-            tr("No earbuds connected", "Sin audífonos conectados"),
+            tr("No devices connected", "Sin dispositivos conectados"),
             false,
             None::<&str>,
         )?)?;
@@ -200,6 +203,7 @@ mod tests {
             right,
             case,
             single,
+            single_charging: false,
             left_in_ear: None,
             right_in_ear: None,
             lid_open: None,
@@ -240,6 +244,11 @@ mod tests {
             battery_summary(&headset(unknown, unknown, unknown, None), Language::English),
             "Reading battery…"
         );
+        let mut pad = headset(unknown, unknown, unknown, Some(60));
+        pad.single_charging = true;
+        assert_eq!(battery_summary(&pad, Language::English), "60% ⚡");
+        pad.single = None;
+        assert_eq!(battery_summary(&pad, Language::Spanish), "Cargando ⚡");
         let left_only = headset(Battery::new(Some(40), false), unknown, unknown, None);
         assert_eq!(battery_summary(&left_only, Language::English), "L 40%");
     }

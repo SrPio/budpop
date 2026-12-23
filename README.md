@@ -24,6 +24,7 @@ A small Windows app that pops up a notification with the battery of your wireles
 - **Large popup**: same corner, with an animated 3D model (the case opens, the buds lift out, the model turns slowly) and battery rings.
 - **Tray menu**: right-click the tray icon to see the battery of every connected headset; click one to show its popup again.
 - **Dashboard** (left-click the tray icon): live battery of connected earbuds, popup settings, low battery alert, launch at sign-in.
+- **Game controllers**: the same popup, tray entry and low battery alert for [supported controllers](#supported-controllers).
 - **English and Spanish**: follows the Windows display language; English is used for any other language.
 - Runs in the system tray, never steals keyboard focus, and closes itself after a few seconds.
 
@@ -59,6 +60,14 @@ The installers are not code signed yet, so Windows SmartScreen may show "Windows
 | Earbuds with Google Fast Pair (many Redmi/Xiaomi, Pixel Buds, Sony, JBL...) | Fast Pair battery broadcast (BLE) | Left, right, case, charging |
 | Redmi / Xiaomi models with their own broadcast | Xiaomi broadcast (BLE) | Added per model from captures, see below |
 | Any other Bluetooth headset | Battery level reported by Windows | One combined level |
+
+## Supported controllers
+
+| Controller | Connection | Detail |
+|---|---|---|
+| GameSir Nova Lite 2 | 2.4 GHz receiver (`3537:1098`) or USB cable (`3537:100f`) | One level, charging |
+
+The receiver looks like a wired Xbox 360 controller to Windows, which therefore always sees a full battery. BudPop asks the controller for the real level over its vendor HID channel instead. While charging the controller hides its level, so the last known one is shown.
 
 ### Adding a headset that is not detected
 
@@ -107,11 +116,12 @@ Useful flags while developing (a second launch forwards them to the running inst
 ```
 crates/
   budpop-bt/            Bluetooth core (Rust, no UI)
-    src/protocols/      Apple, Fast Pair and Xiaomi advertisement parsers
+    src/protocols/      Apple, Fast Pair and Xiaomi advertisement parsers, GameSir HID
     src/tracker.rs      Matches connected headsets with nearby advertisements
+    src/gamepad.rs      Connection and battery changes of game controllers
     src/catalog.rs      Brand, model and shape from the Windows device info
     src/capture.rs      Anonymised advertisement recorder
-    src/win/            Windows Runtime watchers (BLE, paired devices, battery)
+    src/win/            Windows Runtime watchers (BLE, paired devices, battery, controllers)
   budpop/               Desktop app (Tauri 2 + Vue 3 + three.js)
     src-tauri/          Engine thread, popup window placement, tray, settings
     src/popup/          Popup window
@@ -119,11 +129,11 @@ crates/
     src/shared/         3D scene, battery components, types
 ```
 
-The 3D models are detailed GLB files in `crates/budpop/public/models/`, per model line (AirPods Pro, AirPods 4) or per family: earbuds with a stem, stemless earbuds and over-ear headphones. They are third party models under CC BY 4.0, credited in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). If a file is missing, a generic shape built in code (`src/shared/scene.ts`) is used. See [docs/3d-models.md](docs/3d-models.md) to add or replace models.
+The 3D models are detailed GLB files in `crates/budpop/public/models/`, per model line (AirPods Pro, AirPods 4) or per family: earbuds with a stem, stemless earbuds, over-ear headphones and game controllers. They are third party models under CC BY 4.0, credited in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). If a file is missing, a generic shape built in code (`src/shared/scene.ts`) is used. See [docs/3d-models.md](docs/3d-models.md) to add or replace models.
 
 ## Disclaimer
 
-BudPop is an independent project. It is not affiliated with, endorsed or sponsored by Apple, Xiaomi, Google or any headset maker. AirPods, Beats, Redmi, Xiaomi and Fast Pair are trademarks of their respective owners and are used only to describe compatibility.
+BudPop is an independent project. It is not affiliated with, endorsed or sponsored by Apple, Xiaomi, Google, GameSir, Microsoft or any other device maker. AirPods, Beats, Redmi, Xiaomi, Fast Pair, GameSir and Xbox are trademarks of their respective owners and are used only to describe compatibility.
 
 ## License
 

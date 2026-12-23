@@ -16,6 +16,7 @@ const en = {
     apple: "Apple proximity broadcast",
     fast_pair: "Google Fast Pair broadcast",
     xiaomi: "Xiaomi broadcast",
+    gamesir: "Reported by the controller",
     windows: "Reported by Windows",
   } as Record<BatterySource, string>,
   popup: {
@@ -27,7 +28,7 @@ const en = {
   },
   status: {
     starting: "Starting…",
-    listening: "Listening for earbuds",
+    listening: "Listening for devices",
     bluetoothOff: "Bluetooth is off",
   },
   headset: {
@@ -39,8 +40,8 @@ const en = {
     waiting: "Waiting for battery data…",
   },
   dashboard: {
-    yourEarbuds: "Your earbuds",
-    empty: "Connect your earbuds to this PC and they will show up here.",
+    yourEarbuds: "Your devices",
+    empty: "Connect your earbuds or turn on your controller and they will show up here.",
     emptyHint: "Earbuds must be paired in Windows Settings › Bluetooth & devices first.",
     popup: "Popup",
     style: "Style",
@@ -51,16 +52,17 @@ const en = {
     stem: "Stem earbuds",
     bean: "Stemless earbuds",
     headphones: "Headphones",
+    gamepad: "Controller",
     hideAfter: "Hide after",
     modelColor: "Model color",
     customColor: "Custom color",
-    showOnConnect: "Show when earbuds connect",
+    showOnConnect: "Show when a device connects",
     lowBatteryAlert: "Low battery alert",
-    lowBatteryHint: (level: number) => `Shows the popup once when a bud drops to ${level}%.`,
+    lowBatteryHint: (level: number) => `Shows the popup once when a battery drops to ${level}%.`,
     alertLevel: "Alert level",
     launchAtLogin: "Start BudPop when I sign in",
     disclaimer:
-      "BudPop is not affiliated with Apple, Xiaomi or any other headset maker. Product names are trademarks of their respective owners.",
+      "BudPop is not affiliated with Apple, Xiaomi, GameSir or any other device maker. Product names are trademarks of their respective owners.",
   },
   capture: {
     title: "Teach BudPop a new headset",
@@ -97,6 +99,7 @@ const es: Messages = {
     apple: "Señal de proximidad de Apple",
     fast_pair: "Señal de Google Fast Pair",
     xiaomi: "Señal de Xiaomi",
+    gamesir: "Informado por el mando",
     windows: "Informado por Windows",
   },
   popup: {
@@ -108,7 +111,7 @@ const es: Messages = {
   },
   status: {
     starting: "Iniciando…",
-    listening: "Buscando audífonos",
+    listening: "Buscando dispositivos",
     bluetoothOff: "Bluetooth está desactivado",
   },
   headset: {
@@ -120,10 +123,10 @@ const es: Messages = {
     waiting: "Esperando datos de batería…",
   },
   dashboard: {
-    yourEarbuds: "Tus audífonos",
-    empty: "Conecta tus audífonos a este PC y aparecerán aquí.",
+    yourEarbuds: "Tus dispositivos",
+    empty: "Conecta tus audífonos o enciende tu mando y aparecerán aquí.",
     emptyHint:
-      "Primero debes emparejarlos en Configuración de Windows › Bluetooth y dispositivos.",
+      "Primero debes emparejar los audífonos en Configuración de Windows › Bluetooth y dispositivos.",
     popup: "Aviso emergente",
     style: "Estilo",
     styleHint:
@@ -134,16 +137,17 @@ const es: Messages = {
     stem: "Con tallo",
     bean: "Sin tallo",
     headphones: "De diadema",
+    gamepad: "Mando",
     hideAfter: "Ocultar después de",
     modelColor: "Color del modelo",
     customColor: "Color personalizado",
-    showOnConnect: "Mostrar al conectar los audífonos",
+    showOnConnect: "Mostrar al conectar un dispositivo",
     lowBatteryAlert: "Alerta de batería baja",
-    lowBatteryHint: (level) => `Muestra el aviso una vez cuando un audífono baja al ${level}%.`,
+    lowBatteryHint: (level) => `Muestra el aviso una vez cuando una batería baja al ${level}%.`,
     alertLevel: "Nivel de alerta",
     launchAtLogin: "Abrir BudPop al iniciar sesión",
     disclaimer:
-      "BudPop no está afiliado a Apple, Xiaomi ni a ningún otro fabricante de audífonos. Los nombres de productos son marcas registradas de sus respectivos propietarios.",
+      "BudPop no está afiliado a Apple, Xiaomi, GameSir ni a ningún otro fabricante. Los nombres de productos son marcas registradas de sus respectivos propietarios.",
   },
   capture: {
     title: "Enséñale a BudPop unos audífonos nuevos",

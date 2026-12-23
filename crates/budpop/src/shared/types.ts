@@ -1,9 +1,9 @@
 import { t } from "./i18n";
 
 export type Language = "en" | "es";
-export type Brand = "apple" | "beats" | "xiaomi" | "other";
-export type ShapeFamily = "stem" | "bean" | "headphones";
-export type BatterySource = "none" | "apple" | "fast_pair" | "xiaomi" | "windows";
+export type Brand = "apple" | "beats" | "xiaomi" | "gamesir" | "other";
+export type ShapeFamily = "stem" | "bean" | "headphones" | "gamepad";
+export type BatterySource = "none" | "apple" | "fast_pair" | "xiaomi" | "gamesir" | "windows";
 export type PopupMode = "compact" | "large";
 export type PopupReason = "connected" | "low_battery" | "preview";
 
@@ -22,6 +22,8 @@ export interface HeadsetState {
   right: Battery;
   case: Battery;
   single: number | null;
+  /** The single battery is charging; its level may be unknown meanwhile. */
+  singleCharging: boolean;
   leftInEar: boolean | null;
   rightInEar: boolean | null;
   lidOpen: boolean | null;
@@ -72,7 +74,8 @@ export interface BatteryItem {
 /** Known battery values of a headset, in display order. */
 export function batteryItems(h: HeadsetState): BatteryItem[] {
   if (h.single !== null) {
-    return [{ key: "single", label: t.battery.single, short: "", level: h.single, charging: false }];
+    const { single: level, singleCharging: charging } = h;
+    return [{ key: "single", label: t.battery.single, short: "", level, charging }];
   }
   const items: BatteryItem[] = [];
   const push = (key: BatteryItem["key"], label: string, short: string, b: Battery) => {

@@ -25,6 +25,11 @@ const inEar = computed(() => {
   if (leftInEar) return t.headset.inEarLeft;
   return rightInEar ? t.headset.inEarRight : t.headset.notInEar;
 });
+/** Name given in Windows, when it says more than the model, and wearing state. */
+const meta = computed(() => {
+  const { name, model } = props.headset;
+  return [name === model ? null : name, inEar.value].filter(Boolean).join(" · ");
+});
 </script>
 
 <template>
@@ -34,8 +39,8 @@ const inEar = computed(() => {
       <div class="head">
         <div>
           <h3>{{ modelName(headset.model) }}</h3>
-          <p class="meta">
-            {{ headset.name }}<template v-if="inEar"> · {{ inEar }}</template>
+          <p v-if="meta" class="meta">
+            {{ meta }}
           </p>
         </div>
         <button class="btn" @click="$emit('preview', headset.id)">{{ t.headset.showPopup }}</button>
@@ -50,7 +55,7 @@ const inEar = computed(() => {
           :size="62"
         />
       </div>
-      <p v-else class="empty">{{ t.headset.waiting }}</p>
+      <p v-else class="empty">{{ headset.singleCharging ? t.battery.charging : t.headset.waiting }}</p>
       <p class="source">{{ t.sources[headset.source] }}</p>
     </div>
   </article>

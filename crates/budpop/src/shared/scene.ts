@@ -3,7 +3,8 @@
  *
  * Each headset is drawn with a GLB model from `public/models` when one is
  * available (`<model-slug>.glb`, then `<family>.glb`), otherwise with a
- * generic shape built from primitives (stem buds, stemless buds, headphones).
+ * generic shape built from primitives (stem buds, stemless buds, headphones,
+ * game controller).
  */
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -247,6 +248,91 @@ function headphonesModel(p: Palette): HeadsetModel {
   return { root, setOpen: () => {}, dispose: () => disposeTree(root) };
 }
 
+/** Outline of a controller body, clockwise from the top centre. */
+function gamepadShape() {
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0.46);
+  shape.lineTo(0.42, 0.46);
+  shape.bezierCurveTo(0.68, 0.54, 0.86, 0.42, 0.95, 0.14);
+  shape.bezierCurveTo(1.06, -0.2, 1.12, -0.52, 1.0, -0.68);
+  shape.bezierCurveTo(0.88, -0.82, 0.72, -0.72, 0.6, -0.5);
+  shape.bezierCurveTo(0.52, -0.34, 0.42, -0.28, 0.28, -0.28);
+  shape.lineTo(-0.28, -0.28);
+  shape.bezierCurveTo(-0.42, -0.28, -0.52, -0.34, -0.6, -0.5);
+  shape.bezierCurveTo(-0.72, -0.72, -0.88, -0.82, -1.0, -0.68);
+  shape.bezierCurveTo(-1.12, -0.52, -1.06, -0.2, -0.95, 0.14);
+  shape.bezierCurveTo(-0.86, 0.42, -0.68, 0.54, -0.42, 0.46);
+  shape.closePath();
+  return shape;
+}
+
+/** Controller with offset sticks, front facing +Z. */
+function gamepadModel(p: Palette): HeadsetModel {
+  const root = new THREE.Group();
+  const add = (geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number) => {
+    const part = mesh(geometry, material);
+    part.position.set(x, y, z);
+    root.add(part);
+    return part;
+  };
+  /** Disc lying on the front face. */
+  const disc = (radius: number, depth: number, material: THREE.Material, x: number, y: number, z: number) => {
+    const part = add(new THREE.CylinderGeometry(radius, radius, depth, 40), material, x, y, z);
+    part.rotation.x = Math.PI / 2;
+    return part;
+  };
+
+  const depth = 0.16;
+  const bevel = 0.11;
+  const body = new THREE.ExtrudeGeometry(gamepadShape(), {
+    depth,
+    bevelEnabled: true,
+    bevelThickness: bevel,
+    bevelSize: 0.07,
+    bevelOffset: -0.07,
+    bevelSegments: 10,
+    curveSegments: 32,
+  });
+  add(body, p.shell, 0, 0, -depth / 2);
+  const front = depth / 2 + bevel;
+
+  for (const [x, y] of [
+    [-0.6, 0.17],
+    [0.3, -0.08],
+  ]) {
+    disc(0.17, 0.03, p.inner, x, y, front);
+    disc(0.06, 0.14, p.dark, x, y, front + 0.06);
+    disc(0.12, 0.05, p.dark, x, y, front + 0.14);
+    const rim = add(new THREE.TorusGeometry(0.11, 0.022, 12, 40), p.dark, x, y, front + 0.165);
+    rim.scale.z = 0.8;
+  }
+
+  add(new RoundedBoxGeometry(0.27, 0.09, 0.07, 4, 0.02), p.dark, -0.3, -0.08, front + 0.01);
+  add(new RoundedBoxGeometry(0.09, 0.27, 0.07, 4, 0.02), p.dark, -0.3, -0.08, front + 0.01);
+
+  for (const [x, y] of [
+    [0, 0.12],
+    [0, -0.12],
+    [0.12, 0],
+    [-0.12, 0],
+  ]) {
+    disc(0.052, 0.07, p.dark, 0.6 + x, 0.17 + y, front + 0.01);
+  }
+
+  disc(0.065, 0.03, p.metal, 0, 0.27, front);
+  disc(0.028, 0.03, p.dark, -0.15, 0.17, front);
+  disc(0.028, 0.03, p.dark, 0.15, 0.17, front);
+
+  for (const side of [1, -1]) {
+    const bumper = add(new RoundedBoxGeometry(0.42, 0.1, 0.16, 5, 0.045), p.dark, 0.6 * side, 0.45, 0.02);
+    bumper.rotation.z = -0.12 * side;
+    const trigger = add(new RoundedBoxGeometry(0.28, 0.17, 0.22, 5, 0.07), p.dark, 0.62 * side, 0.43, -0.17);
+    trigger.rotation.z = -0.12 * side;
+  }
+
+  return { root, setOpen: () => {}, dispose: () => disposeTree(root) };
+}
+
 /** Centres the model and scales it to a common size, measured fully open. */
 function normalize(model: HeadsetModel): HeadsetModel {
   model.setOpen(1);
@@ -264,9 +350,14 @@ function normalize(model: HeadsetModel): HeadsetModel {
 /** Generic procedural model for a family. */
 export function buildHeadset(family: ShapeFamily, color: string): HeadsetModel {
   const palette = createPalette(color);
-  const model =
-    family === "headphones" ? headphonesModel(palette) : caseModel(palette, CASES[family]);
-  return normalize(model);
+  switch (family) {
+    case "headphones":
+      return normalize(headphonesModel(palette));
+    case "gamepad":
+      return normalize(gamepadModel(palette));
+    default:
+      return normalize(caseModel(palette, CASES[family]));
+  }
 }
 
 /** File name used to look up a model specific GLB, e.g. "airpods-pro-2". */

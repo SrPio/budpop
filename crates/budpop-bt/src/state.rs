@@ -1,12 +1,14 @@
 use serde::{Deserialize, Serialize};
 
-/// Headset manufacturer family, used to pick parsers and visuals.
+/// Device manufacturer family, used to pick parsers and visuals.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Brand {
     Apple,
     Beats,
     Xiaomi,
+    #[serde(rename = "gamesir")]
+    GameSir,
     Other,
 }
 
@@ -20,6 +22,8 @@ pub enum ShapeFamily {
     Bean,
     /// Over-ear headphones without a case.
     Headphones,
+    /// Game controller with a single battery.
+    Gamepad,
 }
 
 /// Where the battery values currently shown come from.
@@ -30,6 +34,8 @@ pub enum BatterySource {
     Apple,
     FastPair,
     Xiaomi,
+    #[serde(rename = "gamesir")]
+    GameSir,
     Windows,
 }
 
@@ -53,7 +59,7 @@ impl Battery {
     }
 }
 
-/// Everything the UI needs to render a headset.
+/// Everything the UI needs to render a headset or a game controller.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HeadsetState {
@@ -70,6 +76,8 @@ pub struct HeadsetState {
     pub case: Battery,
     /// Single combined level, used when per-bud values are unavailable.
     pub single: Option<u8>,
+    /// The combined battery is charging; its level may be unknown meanwhile.
+    pub single_charging: bool,
     pub left_in_ear: Option<bool>,
     pub right_in_ear: Option<bool>,
     pub lid_open: Option<bool>,

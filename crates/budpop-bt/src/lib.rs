@@ -9,6 +9,7 @@
 pub mod advert;
 pub mod capture;
 pub mod catalog;
+pub mod gamepad;
 pub mod protocols;
 pub mod state;
 pub mod tracker;
@@ -17,6 +18,7 @@ pub mod tracker;
 pub mod win;
 
 pub use advert::RawAdvertisement;
+pub use gamepad::GamepadEvent;
 pub use state::{Battery, BatterySource, Brand, HeadsetState, ShapeFamily};
 pub use tracker::{ConnectedDevice, Tracker};
 

@@ -16,7 +16,7 @@ No third party images or fonts are bundled; the UI uses the fonts installed with
 
 ## 3D models
 
-Models in `crates/budpop/public/models/` are listed here with their author, source and license (see `docs/3d-models.md`). Each one was modified for BudPop: split into case, lid and buds, posed closed for the opening animation, reduced in polygons, and compressed (meshopt geometry, WebP textures).
+Models in `crates/budpop/public/models/` are listed here with their author, source and license (see `docs/3d-models.md`). The headset models were modified for BudPop: split into case, lid and buds, posed closed for the opening animation, reduced in polygons, and compressed (meshopt geometry, WebP textures). The controller was modified too: logos and word mark removed, light tintable body, turned to face the front, reduced in polygons and compressed the same way.
 
 | File | Model | Author | Source | License |
 |---|---|---|---|---|
@@ -25,3 +25,4 @@ Models in `crates/budpop/public/models/` are listed here with their author, sour
 | `stem.glb` | "AirPods (3ᵉ génération)" | [polyman Studio](https://sketchfab.com/Polyman_3D) | [Sketchfab](https://sketchfab.com/3d-models/airpods-3e-generation-ed331e742ab944e683dcddd59ab0713e) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `bean.glb` | "TWS buds \| Low poly \| Sci-fi \| Blender" | [Himesh Singh](https://sketchfab.com/Himesh_Singh) | [Sketchfab](https://sketchfab.com/3d-models/tws-buds-low-poly-sci-fi-blender-d05c7996482f451ab405f9323e22eece) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `headphones.glb` | "Airpods max sky blue" | [polyman Studio](https://sketchfab.com/Polyman_3D) | [Sketchfab](https://sketchfab.com/3d-models/airpods-max-sky-blue-3d0643db08fc4ef89bda55a74077ece4) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `gamepad.glb` | "Xbox Elite Controller" | [Rusfort](https://sketchfab.com/Rusfort) | [Sketchfab](https://sketchfab.com/3d-models/xbox-elite-controller-32aad0ff25f7446b8afe649ea3cc9e43) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |

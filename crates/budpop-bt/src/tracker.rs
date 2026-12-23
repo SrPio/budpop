@@ -194,6 +194,7 @@ fn initial_state(device: &ConnectedDevice, identity: &Identity) -> HeadsetState 
         right: Battery::UNKNOWN,
         case: Battery::UNKNOWN,
         single: None,
+        single_charging: false,
         left_in_ear: None,
         right_in_ear: None,
         lid_open: None,

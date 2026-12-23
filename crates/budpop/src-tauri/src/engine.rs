@@ -1,4 +1,4 @@
-//! Background engine: owns the Bluetooth watchers and the headset tracker,
+//! Background engine: owns the device watchers and the headset tracker,
 //! publishes state changes to the UI and decides when to show the popup.
 
 use std::collections::{HashMap, HashSet};
@@ -55,6 +55,8 @@ enum Message {
         resolved: budpop_bt::win::ResolvedDevice,
         initial: bool,
     },
+    #[cfg(windows)]
+    Gamepad(budpop_bt::GamepadEvent),
     WindowsBattery {
         id: String,
         level: Option<u8>,
@@ -192,8 +194,9 @@ impl Worker {
     ) -> (
         Option<budpop_bt::win::AdvertisementWatcher>,
         Option<budpop_bt::win::DeviceWatcher>,
+        Option<budpop_bt::win::GamepadWatcher>,
     ) {
-        use budpop_bt::win::{AdvertisementWatcher, DeviceWatcher};
+        use budpop_bt::win::{AdvertisementWatcher, DeviceWatcher, GamepadWatcher};
 
         let (adv_tx, adv_rx) = mpsc::channel::<RawAdvertisement>();
         forward(adv_rx, self.tx.clone(), Message::Advertisement);
@@ -229,8 +232,14 @@ impl Worker {
             }
         };
 
+        let (pad_tx, pad_rx) = mpsc::channel();
+        forward(pad_rx, self.tx.clone(), Message::Gamepad);
+        let gamepads = GamepadWatcher::start(pad_tx)
+            .inspect_err(|e| log::error!("cannot watch controllers: {e}"))
+            .ok();
+
         self.update_status(|s| s.scanning = adverts.as_ref().is_some_and(|w| w.is_running()));
-        (adverts, devices)
+        (adverts, devices, gamepads)
     }
 
     fn handle(&mut self, message: Message) {
@@ -240,6 +249,8 @@ impl Worker {
             Message::Device(event) => self.on_device_event(event),
             #[cfg(windows)]
             Message::Resolved { resolved, initial } => self.on_resolved(resolved, initial),
+            #[cfg(windows)]
+            Message::Gamepad(event) => self.on_gamepad_event(event),
             Message::WindowsBattery { id, level } => {
                 if let Some(state) = self.tracker.set_windows_battery(&id, level) {
                     self.publish(state);
@@ -284,15 +295,31 @@ impl Worker {
             DeviceEvent::Disconnected { id } => {
                 self.ignored.remove(&id);
                 self.containers.remove(&id);
-                self.low_battery_alerted.remove(&id);
                 if self.tracker.on_disconnected(&id).is_some() {
-                    self.headsets.lock().unwrap().retain(|h| h.id != id);
-                    let _ = self.app.emit(EVENT_HEADSET_REMOVED, &id);
-                    crate::tray::refresh(&self.app);
+                    self.unpublish(&id);
                     self.note(&format!("disconnected {id}"));
                 }
             }
             DeviceEvent::Ready => self.update_status(|s| s.devices_ready = true),
+        }
+    }
+
+    #[cfg(windows)]
+    fn on_gamepad_event(&mut self, event: budpop_bt::GamepadEvent) {
+        use budpop_bt::GamepadEvent;
+        match event {
+            GamepadEvent::Connected { state, initial } => {
+                let id = state.id.clone();
+                self.publish(state);
+                // The battery is already known, so there is nothing to wait for.
+                // With a low battery, `publish` has just shown the alert.
+                let settings = self.app.state::<AppState>().settings();
+                if !initial && settings.show_on_connect && !self.low_battery_alerted.contains(&id) {
+                    self.show_popup(&id, PopupReason::Connected);
+                }
+            }
+            GamepadEvent::Updated(state) => self.publish(state),
+            GamepadEvent::Disconnected { id } => self.unpublish(&id),
         }
     }
 
@@ -361,12 +388,20 @@ impl Worker {
         self.check_low_battery(&state);
     }
 
+    #[cfg(windows)]
+    fn unpublish(&mut self, id: &str) {
+        self.low_battery_alerted.remove(id);
+        self.headsets.lock().unwrap().retain(|h| h.id != id);
+        let _ = self.app.emit(EVENT_HEADSET_REMOVED, id);
+        crate::tray::refresh(&self.app);
+    }
+
     fn check_low_battery(&mut self, state: &HeadsetState) {
         let settings = self.app.state::<AppState>().settings();
         let Some(level) = state.lowest_bud_level() else {
             return;
         };
-        let charging = state.left.charging || state.right.charging;
+        let charging = state.left.charging || state.right.charging || state.single_charging;
         if level
             > settings
                 .low_battery_threshold
@@ -383,9 +418,14 @@ impl Worker {
     }
 
     fn show_popup(&self, id: &str, reason: PopupReason) {
-        let Some(state) = self.tracker.get(id).cloned() else {
-            return;
-        };
+        let state = self
+            .headsets
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|h| h.id == id)
+            .cloned();
+        let Some(state) = state else { return };
         let settings = self.app.state::<AppState>().settings();
         let payload = PopupPayload::new(state, &settings, reason);
         let app = self.app.clone();

@@ -8,7 +8,7 @@ For a headset, BudPop tries in order:
 
 1. `<model-slug>.glb`: the model name in lowercase, with anything that is not a letter or digit replaced by `-`. Examples: `AirPods Pro 2` → `airpods-pro-2.glb`, `Redmi Buds 8 Lite` → `redmi-buds-8-lite.glb`.
 2. The same slug with trailing words dropped, down to two words, so one file covers a product line: `AirPods Pro 2 (USB-C)` tries `airpods-pro-2-usb-c`, `airpods-pro-2-usb`, `airpods-pro-2`, then `airpods-pro`.
-3. `<family>.glb`: `stem.glb` (earbuds with a stem), `bean.glb` (stemless earbuds) or `headphones.glb`.
+3. `<family>.glb`: `stem.glb` (earbuds with a stem), `bean.glb` (stemless earbuds), `headphones.glb` or `gamepad.glb` (controllers).
 4. The built-in generic shape.
 
 The model name is the one shown in the dashboard.
@@ -22,6 +22,7 @@ Bundled files:
 | `stem.glb` | Other earbuds with a stem (AirPods 1st–3rd gen, …) |
 | `bean.glb` | Stemless earbuds (Redmi Buds, Beats, …); its case takes the dashboard colour |
 | `headphones.glb` | Headphones (AirPods Max, …) |
+| `gamepad.glb` | Game controllers; the body takes the dashboard colour |
 
 ## Preparing a model
 
