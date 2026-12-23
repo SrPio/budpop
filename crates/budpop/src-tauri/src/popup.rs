@@ -66,6 +66,9 @@ pub fn show(app: &AppHandle, payload: PopupPayload) {
 
 pub fn hide(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(LABEL) {
+        #[cfg(windows)]
+        win32::hide(&window);
+        #[cfg(not(windows))]
         let _ = window.hide();
     }
 }
@@ -144,7 +147,8 @@ mod win32 {
     use windows::Win32::UI::WindowsAndMessaging::{
         GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, ShowWindow, SystemParametersInfoW,
         GWL_EXSTYLE, HWND_TOPMOST, SPI_GETWORKAREA, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-        SW_SHOWNOACTIVATE, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+        SW_HIDE, SW_SHOWNOACTIVATE, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WS_EX_NOACTIVATE,
+        WS_EX_TOOLWINDOW,
     };
 
     fn hwnd(window: &WebviewWindow) -> Option<HWND> {
@@ -175,6 +179,16 @@ mod win32 {
                 0,
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
             );
+        }
+    }
+
+    /// Counterpart of `show_no_activate`. `WebviewWindow::hide` does nothing
+    /// here: the window was shown behind its back, so it believes it is still
+    /// hidden, and an invisible window would keep blocking clicks.
+    pub fn hide(window: &WebviewWindow) {
+        let Some(hwnd) = hwnd(window) else { return };
+        unsafe {
+            let _ = ShowWindow(hwnd, SW_HIDE);
         }
     }
 
