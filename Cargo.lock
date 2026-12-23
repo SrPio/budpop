@@ -316,7 +316,7 @@ dependencies = [
 
 [[package]]
 name = "budpop"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "budpop-bt",
  "log",
@@ -332,7 +332,7 @@ dependencies = [
 
 [[package]]
 name = "budpop-bt"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "serde",
  "serde_json",
