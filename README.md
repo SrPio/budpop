@@ -27,6 +27,7 @@ A small Windows app that pops up a notification with the battery of your wireles
 - **Game controllers**: the same popup, tray entry and low battery alert for [supported controllers](#supported-controllers).
 - **English and Spanish**: follows the Windows display language; English is used for any other language.
 - Runs in the system tray, never steals keyboard focus, and closes itself after a few seconds.
+- Stays out of the way of full-screen games and apps: no popup shows while one is in the foreground.
 
 </td>
   </tr>

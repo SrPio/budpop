@@ -10,7 +10,7 @@ use crate::AppState;
 pub const LABEL: &str = "popup";
 pub const EVENT_SHOW: &str = "popup:show";
 
-#[derive(Debug, Clone, Copy, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PopupReason {
     Connected,
@@ -47,6 +47,15 @@ pub fn prepare(window: &WebviewWindow) {
 }
 
 pub fn show(app: &AppHandle, payload: PopupPayload) {
+    // Any window drawn over an exclusive full-screen game kicks it back to the
+    // desktop, even one that never takes focus. Previews are asked for by the
+    // user, so they always show.
+    #[cfg(windows)]
+    if payload.reason != PopupReason::Preview && win32::fullscreen_app_active() {
+        log::info!("popup skipped: a full-screen app is in the foreground");
+        return;
+    }
+
     let Some(window) = app.get_webview_window(LABEL) else {
         return;
     };
@@ -160,11 +169,17 @@ pub fn sample_headset(family: ShapeFamily) -> HeadsetState {
 mod win32 {
     use tauri::WebviewWindow;
     use windows::Win32::Foundation::{HWND, RECT};
+    use windows::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+    };
+    use windows::Win32::UI::Shell::{
+        SHQueryUserNotificationState, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN,
+    };
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, ShowWindow, SystemParametersInfoW,
-        GWL_EXSTYLE, HWND_TOPMOST, SPI_GETWORKAREA, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-        SW_HIDE, SW_SHOWNOACTIVATE, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WS_EX_NOACTIVATE,
-        WS_EX_TOOLWINDOW,
+        GetClassNameW, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect, SetWindowLongPtrW,
+        SetWindowPos, ShowWindow, SystemParametersInfoW, GWL_EXSTYLE, GWL_STYLE, HWND_TOPMOST,
+        SPI_GETWORKAREA, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_HIDE, SW_SHOWNOACTIVATE,
+        SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WS_CAPTION, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
     };
 
     fn hwnd(window: &WebviewWindow) -> Option<HWND> {
@@ -178,6 +193,55 @@ mod win32 {
             let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
             let extra = (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0) as isize;
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | extra);
+        }
+    }
+
+    /// Whether a full-screen game, video or presentation is in use.
+    pub fn fullscreen_app_active() -> bool {
+        // Exclusive full screen is only known to the shell. Its QUNS_BUSY state
+        // is left out because invisible overlays can trigger it too.
+        let state = unsafe { SHQueryUserNotificationState() };
+        if matches!(
+            state,
+            Ok(QUNS_RUNNING_D3D_FULL_SCREEN | QUNS_PRESENTATION_MODE)
+        ) {
+            return true;
+        }
+        let foreground = unsafe { GetForegroundWindow() };
+        !foreground.is_invalid() && covers_monitor(foreground)
+    }
+
+    /// Whether a window without title bar fills its whole monitor.
+    fn covers_monitor(hwnd: HWND) -> bool {
+        unsafe {
+            // The desktop also fills the screen.
+            let mut class = [0u16; 64];
+            let len = GetClassNameW(hwnd, &mut class) as usize;
+            let class = String::from_utf16_lossy(&class[..len]);
+            if class == "Progman" || class == "WorkerW" {
+                return false;
+            }
+            // Maximized windows fill it too when the taskbar hides itself.
+            let caption = WS_CAPTION.0 as isize;
+            if GetWindowLongPtrW(hwnd, GWL_STYLE) & caption == caption {
+                return false;
+            }
+            let mut rect = RECT::default();
+            let mut info = MONITORINFO {
+                cbSize: size_of::<MONITORINFO>() as u32,
+                ..Default::default()
+            };
+            let monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+            if GetWindowRect(hwnd, &mut rect).is_err()
+                || !GetMonitorInfoW(monitor, &mut info).as_bool()
+            {
+                return false;
+            }
+            let screen = info.rcMonitor;
+            rect.left <= screen.left
+                && rect.top <= screen.top
+                && rect.right >= screen.right
+                && rect.bottom >= screen.bottom
         }
     }
 
@@ -223,6 +287,48 @@ mod win32 {
             (rect.left, rect.top, rect.right, rect.bottom)
         } else {
             (0, 0, 1920, 1040)
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use windows::core::w;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DestroyWindow, GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN,
+            WINDOW_EX_STYLE, WINDOW_STYLE, WS_POPUP,
+        };
+
+        /// Checks a window that is never shown, `missing` pixels short of the
+        /// height of the primary monitor.
+        fn check(style: WINDOW_STYLE, missing: i32) -> bool {
+            unsafe {
+                let hwnd = CreateWindowExW(
+                    WINDOW_EX_STYLE(0),
+                    w!("STATIC"),
+                    None,
+                    style,
+                    0,
+                    0,
+                    GetSystemMetrics(SM_CXSCREEN),
+                    GetSystemMetrics(SM_CYSCREEN) - missing,
+                    None,
+                    None,
+                    None,
+                    None,
+                )
+                .unwrap();
+                let covers = covers_monitor(hwnd);
+                DestroyWindow(hwnd).unwrap();
+                covers
+            }
+        }
+
+        #[test]
+        fn detects_borderless_full_screen_only() {
+            assert!(check(WS_POPUP, 0));
+            assert!(!check(WS_POPUP, 48));
+            assert!(!check(WS_POPUP | WS_CAPTION, 0));
         }
     }
 }

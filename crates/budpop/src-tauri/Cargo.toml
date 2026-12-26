@@ -26,6 +26,8 @@ log.workspace = true
 windows = { version = "0.62", features = [
   "Win32_Foundation",
   "Win32_Globalization",
+  "Win32_Graphics_Gdi",
+  "Win32_UI_Shell",
   "Win32_UI_WindowsAndMessaging",
 ] }
 windows-registry = "0.6"
