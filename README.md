@@ -23,6 +23,7 @@ A small Windows app that pops up a notification with the battery of your wireles
 - **Compact popup**: sits in the bottom right corner like a regular Windows notification, with a still render of the earbuds and the battery of each bud and the case.
 - **Large popup**: same corner, with an animated 3D model (the case opens, the buds lift out, the model turns slowly) and battery rings.
 - **Tray menu**: right-click the tray icon to see the battery of every connected headset; click one to show its popup again.
+- **Taskbar indicators**: the battery of each device next to the tray icons, always in sight. Earbuds show a single level, the one of the bud with less battery; click an indicator to show its popup. Can be turned off in the dashboard.
 - **Dashboard** (left-click the tray icon): live battery of connected earbuds, popup settings, low battery alert, launch at sign-in.
 - **Game controllers**: the same popup, tray entry and low battery alert for [supported controllers](#supported-controllers).
 - **English and Spanish**: follows the Windows display language; English is used for any other language.
@@ -134,7 +135,7 @@ crates/
     src/capture.rs      Anonymised advertisement recorder
     src/win/            Windows Runtime watchers (BLE, paired devices, battery, controllers)
   budpop/               Desktop app (Tauri 2 + Vue 3 + three.js)
-    src-tauri/          Engine thread, popup window placement, tray, settings
+    src-tauri/          Engine thread, popup window placement, taskbar indicators, tray, settings
     src/popup/          Popup window
     src/dashboard/      Dashboard window
     src/shared/         3D scene, battery components, types

@@ -4,6 +4,7 @@ mod engine;
 mod i18n;
 mod popup;
 mod settings;
+mod taskbar;
 mod tray;
 
 use std::path::PathBuf;
@@ -137,6 +138,7 @@ pub fn run() {
                 }
             }
             *state.engine.lock().unwrap() = Some(engine);
+            taskbar::start(app.handle());
 
             if let Some(mode) = preview_on_start {
                 show_preview(app.handle(), mode);

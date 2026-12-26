@@ -49,6 +49,7 @@ export interface Settings {
   lowBatteryThreshold: number;
   modelColor: string;
   launchAtLogin: boolean;
+  taskbarIndicators: boolean;
   playstationBluetoothBattery: boolean;
 }
 

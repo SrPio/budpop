@@ -399,6 +399,7 @@ impl Worker {
         }
         let _ = self.app.emit(EVENT_HEADSET_UPDATED, &state);
         crate::tray::refresh(&self.app);
+        crate::taskbar::refresh(&self.app);
         self.check_low_battery(&state);
     }
 
@@ -408,6 +409,7 @@ impl Worker {
         self.headsets.lock().unwrap().retain(|h| h.id != id);
         let _ = self.app.emit(EVENT_HEADSET_REMOVED, id);
         crate::tray::refresh(&self.app);
+        crate::taskbar::refresh(&self.app);
     }
 
     fn check_low_battery(&mut self, state: &HeadsetState) {

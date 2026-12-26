@@ -6,7 +6,7 @@ use crate::engine::EngineStatus;
 use crate::i18n::{tr, Language};
 use crate::popup::{self, PopupPayload, PopupReason};
 use crate::settings::{PopupMode, Settings};
-use crate::{show_dashboard, AppState};
+use crate::{show_dashboard, taskbar, AppState};
 
 /// Language the interface must be shown in.
 #[tauri::command]
@@ -56,6 +56,7 @@ pub fn save_settings(
         engine.set_playstation_full_reports(settings.playstation_bluetooth_battery);
     }
     *state.settings.write().unwrap() = settings.clone();
+    taskbar::refresh(&app);
     Ok(settings)
 }
 

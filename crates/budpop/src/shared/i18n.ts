@@ -70,6 +70,9 @@ const en = {
     playstationBattery: "PlayStation battery over Bluetooth",
     playstationBatteryHint:
       "Switches the controller to its full mode. Some games may stop detecting its buttons until you turn it off and on. Not needed over USB.",
+    taskbarIndicators: "Show battery on the taskbar",
+    taskbarIndicatorsHint:
+      "One level per device, next to the tray icons. Earbuds show the bud with less battery. Click one to see its popup.",
     launchAtLogin: "Start BudPop when I sign in",
     disclaimer:
       "BudPop is not affiliated with Apple, Xiaomi, GameSir, Microsoft, Sony or any other device maker. Product names are trademarks of their respective owners.",
@@ -165,6 +168,9 @@ const es: Messages = {
     playstationBattery: "Batería de PlayStation por Bluetooth",
     playstationBatteryHint:
       "Cambia el mando a su modo completo. Algunos juegos pueden dejar de detectar los botones hasta que lo apagues y enciendas. Por USB no hace falta.",
+    taskbarIndicators: "Mostrar la batería en la barra de tareas",
+    taskbarIndicatorsHint:
+      "Un nivel por dispositivo, junto a los iconos del sistema. En los audífonos es el del lado con menos batería. Haz clic en uno para ver su aviso.",
     launchAtLogin: "Abrir BudPop al iniciar sesión",
     disclaimer:
       "BudPop no está afiliado a Apple, Xiaomi, GameSir, Microsoft, Sony ni a ningún otro fabricante. Los nombres de productos son marcas registradas de sus respectivos propietarios.",

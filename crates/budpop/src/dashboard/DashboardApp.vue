@@ -193,6 +193,14 @@ onBeforeUnmount(() => {
         </label>
 
         <label class="row toggle">
+          <span>
+            <span class="label">{{ t.dashboard.taskbarIndicators }}</span>
+            <span class="hint">{{ t.dashboard.taskbarIndicatorsHint }}</span>
+          </span>
+          <input v-model="settings.taskbarIndicators" type="checkbox" />
+        </label>
+
+        <label class="row toggle">
           <span class="label">{{ t.dashboard.launchAtLogin }}</span>
           <input v-model="settings.launchAtLogin" type="checkbox" />
         </label>

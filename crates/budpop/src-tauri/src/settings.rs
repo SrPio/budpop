@@ -34,6 +34,8 @@ pub struct Settings {
     /// Base color of the 3D model, CSS hex.
     pub model_color: String,
     pub launch_at_login: bool,
+    /// Show the battery of each device on the taskbar.
+    pub taskbar_indicators: bool,
     /// Switch PlayStation controllers to full reports over Bluetooth to read
     /// their battery. Off by default: it breaks DirectInput in other programs
     /// until the controller is turned off.
@@ -50,6 +52,7 @@ impl Default for Settings {
             low_battery_threshold: 20,
             model_color: "#f4f4f2".into(),
             launch_at_login: false,
+            taskbar_indicators: true,
             playstation_bluetooth_battery: false,
         }
     }
@@ -112,5 +115,6 @@ mod tests {
         assert_eq!(s.popup_mode, PopupMode::Large);
         assert_eq!(s.popup_duration_secs, 5);
         assert!(!s.playstation_bluetooth_battery);
+        assert!(s.taskbar_indicators);
     }
 }
