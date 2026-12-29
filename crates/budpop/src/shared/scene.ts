@@ -432,7 +432,7 @@ function loadGltf(name: string): Promise<THREE.Group | null> {
  */
 export function headsetFromGltf(source: THREE.Object3D, color: string): HeadsetModel {
   // Geometry and textures stay shared with the cached scene; only tinted
-  // materials are cloned, and only those are disposed.
+  // materials are cloned.
   const root = source.clone(true);
   const owned: THREE.Material[] = [];
   const tint = new THREE.Color(color);
@@ -470,7 +470,13 @@ export function headsetFromGltf(source: THREE.Object3D, color: string): HeadsetM
       const rise = THREE.MathUtils.smoothstep(t, 0.35, 1);
       for (const { bud, rest, lift } of buds) bud.position.y = rest + lift * rise;
     },
-    dispose: () => owned.forEach((m) => m.dispose()),
+    dispose() {
+      // Shared resources keep every renderer that drew them alive until they
+      // are disposed. The cached scene stays usable: they are uploaded again
+      // the next time they are drawn.
+      releaseShared(source);
+      owned.forEach((m) => m.dispose());
+    },
   });
 }
 
@@ -507,6 +513,21 @@ export async function loadHeadset(
     if (scene) return headsetFromGltf(scene, color);
   }
   return buildHeadset(family, color);
+}
+
+/** Frees what renderers hold for a cached scene, without emptying the scene. */
+function releaseShared(root: THREE.Object3D) {
+  root.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    obj.geometry.dispose();
+    const materials: THREE.Material[] = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const material of materials) {
+      for (const value of Object.values(material)) {
+        if (value instanceof THREE.Texture) value.dispose();
+      }
+      material.dispose();
+    }
+  });
 }
 
 function disposeTree(root: THREE.Object3D) {
@@ -681,12 +702,15 @@ export class HeadsetScene {
     this.frame = 0;
   }
 
+  /** The canvas cannot be used again: its WebGL context is given up. */
   dispose() {
     this.stop();
     this.resizeObserver.disconnect();
     this.model.dispose();
     this.environment.dispose();
     this.renderer.dispose();
+    // Otherwise the GPU memory waits for the garbage collector.
+    this.renderer.forceContextLoss();
   }
 
   private resize() {

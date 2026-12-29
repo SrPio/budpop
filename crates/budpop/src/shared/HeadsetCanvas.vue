@@ -24,7 +24,8 @@ async function mount() {
 }
 
 onMounted(mount);
-watch(() => [props.family, props.color, props.model], mount);
+// After the update, to mount on the new canvas.
+watch(() => [props.family, props.color, props.model], mount, { flush: "post" });
 onBeforeUnmount(() => {
   generation++;
   scene?.dispose();
@@ -32,7 +33,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <canvas ref="canvas" class="headset-canvas" />
+  <!-- A disposed scene leaves its canvas unusable, so each one gets its own. -->
+  <canvas :key="`${family}|${color}|${model}`" ref="canvas" class="headset-canvas" />
 </template>
 
 <style scoped>
