@@ -27,6 +27,11 @@ pub const EVENT_STATUS: &str = "engine-status";
 const POPUP_DELAY: Duration = Duration::from_millis(1500);
 /// How often the battery level reported by Windows is refreshed.
 const WINDOWS_BATTERY_REFRESH: Duration = Duration::from_secs(60);
+/// How often the Bluetooth scan is checked.
+const SCAN_CHECK: Duration = Duration::from_secs(5);
+/// A scan that finds nothing at all for this long is started again. With
+/// devices around, pauses are of a few seconds.
+const SCAN_SILENCE: Duration = Duration::from_secs(20);
 /// Hysteresis before a low battery alert can fire again.
 const LOW_BATTERY_RESET_MARGIN: u8 = 10;
 
@@ -107,6 +112,10 @@ impl Engine {
             low_battery_alerted: HashSet::new(),
             capture: None,
             captures_dir,
+            #[cfg(windows)]
+            scan: None,
+            last_heard: Instant::now(),
+            scan_failed: false,
         };
         thread::Builder::new()
             .name("budpop-engine".into())
@@ -167,6 +176,12 @@ struct Worker {
     low_battery_alerted: HashSet<String>,
     capture: Option<ActiveCapture>,
     captures_dir: PathBuf,
+    #[cfg(windows)]
+    scan: Option<budpop_bt::win::AdvertisementWatcher>,
+    /// Last advertisement, or start of the scan if there was none yet.
+    last_heard: Instant,
+    /// The error in the status is about the scan.
+    scan_failed: bool,
 }
 
 impl Worker {
@@ -176,8 +191,9 @@ impl Worker {
         let _watchers = self.start_watchers();
 
         let mut next_refresh = Instant::now() + WINDOWS_BATTERY_REFRESH;
+        let mut next_scan_check = Instant::now() + SCAN_CHECK;
         loop {
-            let timeout = self.next_wakeup(next_refresh);
+            let timeout = self.next_wakeup(next_refresh.min(next_scan_check));
             match rx.recv_timeout(timeout) {
                 Ok(message) => self.handle(message),
                 Err(RecvTimeoutError::Timeout) => {}
@@ -187,12 +203,16 @@ impl Worker {
                 self.refresh_windows_batteries();
                 next_refresh = Instant::now() + WINDOWS_BATTERY_REFRESH;
             }
+            if Instant::now() >= next_scan_check {
+                self.check_scan();
+                next_scan_check = Instant::now() + SCAN_CHECK;
+            }
             self.tick_capture();
         }
     }
 
-    fn next_wakeup(&self, next_refresh: Instant) -> Duration {
-        let mut wake = next_refresh;
+    fn next_wakeup(&self, next_task: Instant) -> Duration {
+        let mut wake = next_task;
         if let Some(capture) = &self.capture {
             wake = wake
                 .min(capture.ends_at)
@@ -206,28 +226,12 @@ impl Worker {
     fn start_watchers(
         &mut self,
     ) -> (
-        Option<budpop_bt::win::AdvertisementWatcher>,
         Option<budpop_bt::win::DeviceWatcher>,
         Option<budpop_bt::win::GamepadWatcher>,
     ) {
-        use budpop_bt::win::{AdvertisementWatcher, DeviceWatcher, GamepadWatcher};
+        use budpop_bt::win::{DeviceWatcher, GamepadWatcher};
 
-        let (adv_tx, adv_rx) = mpsc::channel::<RawAdvertisement>();
-        forward(adv_rx, self.tx.clone(), Message::Advertisement);
-        let adverts = match AdvertisementWatcher::start(adv_tx) {
-            Ok(w) => Some(w),
-            Err(e) => {
-                self.set_error(format!(
-                    "{}: {}",
-                    tr(
-                        "Bluetooth scanning is unavailable",
-                        "La búsqueda por Bluetooth no está disponible"
-                    ),
-                    e.message()
-                ));
-                None
-            }
-        };
+        self.start_scan();
 
         let (dev_tx, dev_rx) = mpsc::channel();
         forward(dev_rx, self.tx.clone(), Message::Device);
@@ -252,8 +256,65 @@ impl Worker {
             .inspect_err(|e| log::error!("cannot watch controllers: {e}"))
             .ok();
 
-        self.update_status(|s| s.scanning = adverts.as_ref().is_some_and(|w| w.is_running()));
-        (adverts, devices, gamepads)
+        (devices, gamepads)
+    }
+
+    /// Starts listening to advertisements, replacing the previous scan.
+    #[cfg(windows)]
+    fn start_scan(&mut self) {
+        // Stop the old one first.
+        self.scan = None;
+        self.last_heard = Instant::now();
+        let (tx, rx) = mpsc::channel::<RawAdvertisement>();
+        forward(rx, self.tx.clone(), Message::Advertisement);
+        match budpop_bt::win::AdvertisementWatcher::start(tx) {
+            Ok(scan) => {
+                self.scan = Some(scan);
+                if std::mem::take(&mut self.scan_failed) {
+                    self.update_status(|s| s.error = None);
+                }
+            }
+            // Tried again by `check_scan`, but reported once.
+            Err(e) if !self.scan_failed => {
+                self.scan_failed = true;
+                self.set_error(format!(
+                    "{}: {}",
+                    tr(
+                        "Bluetooth scanning is unavailable",
+                        "La búsqueda por Bluetooth no está disponible"
+                    ),
+                    e.message()
+                ));
+            }
+            Err(_) => {}
+        }
+        self.publish_scanning();
+    }
+
+    #[cfg(windows)]
+    fn is_scanning(&self) -> bool {
+        self.scan.as_ref().is_some_and(|scan| scan.is_running())
+    }
+
+    #[cfg(windows)]
+    fn publish_scanning(&self) {
+        let scanning = self.is_scanning();
+        if self.status.lock().unwrap().scanning != scanning {
+            self.update_status(|s| s.scanning = scanning);
+        }
+    }
+
+    /// Windows ends the scan for good when the Bluetooth adapter restarts,
+    /// for example after sleep. Without it only the single level known to
+    /// Windows is left, so it has to be started again.
+    fn check_scan(&mut self) {
+        #[cfg(windows)]
+        if scan_is_dead(self.is_scanning(), self.last_heard.elapsed()) {
+            log::info!("restarting the Bluetooth scan");
+            self.start_scan();
+        } else {
+            self.publish_scanning();
+        }
     }
 
     fn handle(&mut self, message: Message) {
@@ -283,6 +344,7 @@ impl Worker {
     }
 
     fn on_advertisement(&mut self, adv: RawAdvertisement) {
+        self.last_heard = Instant::now();
         if let Some(capture) = &mut self.capture {
             if let Err(e) = capture.writer.write(&adv) {
                 log::warn!("capture write failed: {e}");
@@ -535,6 +597,13 @@ impl Worker {
     }
 }
 
+/// Whether the scan must be started again. One that starts right after another
+/// ends sometimes claims to be running but never hears anything.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn scan_is_dead(running: bool, silence: Duration) -> bool {
+    !running || silence >= SCAN_SILENCE
+}
+
 /// Moves items from a typed channel into the engine channel.
 fn forward<T: Send + 'static>(rx: Receiver<T>, tx: Sender<Message>, wrap: fn(T) -> Message) {
     thread::spawn(move || {
@@ -544,4 +613,16 @@ fn forward<T: Send + 'static>(rx: Receiver<T>, tx: Sender<Message>, wrap: fn(T) 
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn restarts_a_stopped_or_deaf_scan() {
+        assert!(!scan_is_dead(true, Duration::from_secs(5)));
+        assert!(scan_is_dead(false, Duration::from_secs(5)));
+        assert!(scan_is_dead(true, SCAN_SILENCE));
+    }
 }
